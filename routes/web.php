@@ -284,6 +284,9 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
         Route::post('/penunjang/orders/{order}/cancel', [PenunjangController::class, 'cancelOrder'])
             ->middleware('permission:simrs.penunjang.order')
             ->name('penunjang.orders.cancel');
+        Route::get('/penunjang/orders/{order}/hl7-orm', [PenunjangController::class, 'previewHl7Orm'])
+            ->middleware('permission:simrs.penunjang.view')
+            ->name('penunjang.orders.hl7-orm');
 
         Route::post('/bridging/bpjs/verify-peserta', [ClinicalBridgingController::class, 'verifyBpjs'])
             ->middleware('permission:simrs.bridging.sync')

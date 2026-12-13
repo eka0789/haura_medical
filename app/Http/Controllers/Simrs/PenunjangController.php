@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Simrs\DiagnosticOrder;
 use App\Models\Simrs\Tariff;
 use App\Models\Simrs\Visit;
+use App\Services\Interop\Hl7LisService;
 use App\Services\Simrs\DiagnosticService;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -52,7 +54,7 @@ class PenunjangController extends Controller
                 ->get(['id', 'code', 'name', 'category', 'price']),
             'stats' => [
                 'pending_count' => DiagnosticOrder::whereIn('status', ['ORDERED', 'IN_PROGRESS'])->count(),
-                'completed_unverified' => DiagnosticOrder::where('status', 'COMPLETED')->count(),
+                'completed_unverified' => DiagnosticOrder::whereIn('status', ['COMPLETED', 'RESULT_ENTERED'])->count(),
                 'critical_count' => DiagnosticOrder::where('is_critical', true)->where('status', '!=', 'CANCELLED')->count(),
                 'verified_today' => DiagnosticOrder::where('status', 'VERIFIED')->whereDate('verified_at', now()->toDateString())->count(),
             ],
@@ -127,5 +129,14 @@ class PenunjangController extends Controller
         } catch (DomainException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    public function previewHl7Orm(DiagnosticOrder $order, Hl7LisService $hl7): JsonResponse
+    {
+        return response()->json([
+            'order_no' => $order->order_no,
+            'message_type' => 'ORM^O01',
+            'hl7_payload' => $hl7->generateOrmO01($order),
+        ]);
     }
 }

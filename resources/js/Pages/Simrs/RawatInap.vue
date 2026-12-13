@@ -57,6 +57,9 @@ const emarForm = useForm({
     route: 'ORAL',
     status: 'GIVEN',
     notes: '',
+    patient_barcode_scanned: false,
+    medicine_barcode_scanned: false,
+    verified_five_rights: false,
 });
 
 watch(
@@ -231,7 +234,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                         </h3>
                         <p class="text-xs text-slate-500">{{ selectedAdmission.room?.name }} ({{ selectedAdmission.bed?.code }}) &bull; DPJP: {{ selectedAdmission.attending_doctor?.name || '-' }}</p>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a
+                            v-if="can('simrs.print.clinical') && selectedAdmission.patient_id"
+                            :href="`/simrs/print/wristband/${selectedAdmission.patient_id}`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                        >
+                            Gelang SKP 1
+                        </a>
+                        <a
+                            v-if="can('simrs.print.clinical') && selectedAdmission.visit_id"
+                            :href="`/simrs/print/resume-medis/${selectedAdmission.visit_id}`"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                        >
+                            Resume Medis (QR)
+                        </a>
                         <button
                             type="button"
                             @click="clinicalTab = 'cppt'"
@@ -321,7 +342,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                 <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     <form
                         v-if="can('simrs.emar.write') && selectedAdmission.status === 'ADMITTED'"
-                        @submit.prevent="emarForm.post(`/simrs/rawat-inap/${selectedAdmission.id}/emar`, { preserveScroll: true, onSuccess: () => emarForm.reset('notes') })"
+                        @submit.prevent="emarForm.post(`/simrs/rawat-inap/${selectedAdmission.id}/emar`, { preserveScroll: true, onSuccess: () => emarForm.reset('notes', 'patient_barcode_scanned', 'medicine_barcode_scanned', 'verified_five_rights') })"
                         class="lg:col-span-5 space-y-3 text-xs border border-slate-200 rounded-2xl p-4 bg-slate-50/60 h-fit"
                     >
                         <div class="font-bold text-slate-900">Catat Pemberian Obat (e-MAR)</div>
@@ -355,6 +376,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                             </select>
                         </div>
                         <input v-model="emarForm.notes" type="text" placeholder="Catatan perawat (opsional)" class="hospital-input" />
+                        <div class="rounded-xl border border-teal-200 bg-white p-3 space-y-2">
+                            <div class="text-[11px] font-bold text-teal-900">Verifikasi BCMA &amp; 5 Benar (SKP 1 &amp; 3)</div>
+                            <label class="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                                <input v-model="emarForm.patient_barcode_scanned" type="checkbox" class="rounded text-teal-700" />
+                                <span>Barcode gelang identitas pasien dipindai (SKP 1)</span>
+                            </label>
+                            <label class="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                                <input v-model="emarForm.medicine_barcode_scanned" type="checkbox" class="rounded text-teal-700" />
+                                <span>Barcode label obat e-MAR dipindai</span>
+                            </label>
+                            <label class="flex items-center gap-2 text-[11px] text-slate-700 cursor-pointer">
+                                <input v-model="emarForm.verified_five_rights" type="checkbox" class="rounded text-teal-700" />
+                                <span>Terverifikasi 5 Benar Obat (Pasien, Obat, Dosis, Rute, Waktu)</span>
+                            </label>
+                        </div>
                         <button type="submit" :disabled="emarForm.processing" class="hospital-btn-primary w-full py-2">
                             Catat Administrasi Obat
                         </button>
@@ -375,7 +411,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                                             <div class="text-[11px] text-slate-500">{{ em.dose }} <span v-if="em.notes">&bull; {{ em.notes }}</span></div>
                                         </td>
                                         <td class="px-3 py-2 font-mono">{{ em.route }}</td>
-                                        <td class="px-3 py-2"><StatusBadge :status="em.status" /></td>
+                                        <td class="px-3 py-2">
+                                            <StatusBadge :status="em.status" />
+                                            <div class="mt-1">
+                                                <span
+                                                    v-if="em.patient_barcode_scanned && em.medicine_barcode_scanned && em.verified_five_rights"
+                                                    class="inline-flex rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800"
+                                                >
+                                                    BCMA 5-Benar &check;
+                                                </span>
+                                                <span
+                                                    v-else-if="em.patient_barcode_scanned || em.medicine_barcode_scanned || em.verified_five_rights"
+                                                    class="inline-flex rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900"
+                                                >
+                                                    {{ [em.patient_barcode_scanned ? 'Gelang' : null, em.medicine_barcode_scanned ? 'Obat' : null, em.verified_five_rights ? '5-Benar' : null].filter(Boolean).join(' + ') }}
+                                                </span>
+                                                <span v-else class="text-[10px] text-slate-400">Manual</span>
+                                            </div>
+                                        </td>
                                         <td class="px-3 py-2">{{ em.administered_by?.name || '-' }}</td>
                                     </tr>
                                 </tbody>

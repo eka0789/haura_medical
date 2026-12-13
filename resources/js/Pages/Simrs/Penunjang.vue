@@ -5,7 +5,8 @@ import EmptyState from '@/Components/Simrs/EmptyState.vue';
 import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
 import ToastBanner from '@/Components/Simrs/ToastBanner.vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import axios from 'axios';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 const props = defineProps({
     filters: { type: Object, default: () => ({ type: 'ALL', critical: false }) },
@@ -122,6 +123,47 @@ const triggerPrint = (order) => {
     printOrder.value = order;
     setTimeout(() => window.print(), 80);
 };
+
+// HL7 ORM^O01 Preview Modal
+const hl7Modal = ref(null);
+const openHl7Orm = async (order) => {
+    hl7Modal.value = { order, order_no: order.order_no, payload: '', loading: true, error: '', copied: false };
+    try {
+        const res = await axios.get(`/simrs/penunjang/orders/${order.id}/hl7-orm`);
+        if (hl7Modal.value) {
+            hl7Modal.value.payload = String(res.data?.hl7_payload || '').replace(/\r/g, '\n');
+            hl7Modal.value.loading = false;
+        }
+    } catch (err) {
+        if (hl7Modal.value) {
+            hl7Modal.value.error = err.response?.data?.message || 'Gagal memuat pesan HL7 ORM^O01.';
+            hl7Modal.value.loading = false;
+        }
+    }
+};
+
+const copyHl7Payload = async () => {
+    if (!hl7Modal.value?.payload) return;
+    try {
+        await navigator.clipboard?.writeText(hl7Modal.value.payload);
+        hl7Modal.value.copied = true;
+        setTimeout(() => {
+            if (hl7Modal.value) hl7Modal.value.copied = false;
+        }, 1800);
+    } catch {
+        // ignore clipboard unavailability
+    }
+};
+
+const handleEsc = (e) => {
+    if (e.key === 'Escape') {
+        hl7Modal.value = null;
+        resultTarget.value = null;
+    }
+};
+
+onMounted(() => window.addEventListener('keydown', handleEsc));
+onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
 </script>
 
 <template>
@@ -250,10 +292,16 @@ const triggerPrint = (order) => {
                                     <tr v-for="o in orders" :key="o.id" :class="o.is_critical ? 'bg-rose-50/40' : 'hover:bg-slate-50/70'">
                                         <td class="px-4 py-3 whitespace-nowrap">
                                             <div class="font-mono font-bold text-slate-900">{{ o.order_no }}</div>
-                                            <div class="mt-1 flex items-center gap-1.5">
+                                            <div class="mt-1 flex flex-wrap items-center gap-1.5">
                                                 <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">{{ o.order_type }}</span>
                                                 <StatusBadge v-if="o.priority !== 'ROUTINE'" :status="o.priority" />
                                                 <StatusBadge v-if="o.is_critical" status="CRITICAL" />
+                                                <span v-if="o.dicom_study_uid" class="rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-mono font-bold text-indigo-800">
+                                                    DICOM Study
+                                                </span>
+                                                <span v-if="o.lis_external_id" class="rounded bg-sky-50 border border-sky-200 px-1.5 py-0.5 text-[10px] font-mono font-bold text-sky-800">
+                                                    LIS: {{ o.lis_external_id }}
+                                                </span>
                                             </div>
                                         </td>
                                         <td class="px-4 py-3">
@@ -271,28 +319,54 @@ const triggerPrint = (order) => {
                                         </td>
                                         <td class="px-4 py-3 text-right whitespace-nowrap space-x-2.5">
                                             <button
-                                                v-if="can('simrs.penunjang.result') && ['ORDERED','IN_PROGRESS','COMPLETED'].includes(o.status)"
+                                                v-if="can('simrs.penunjang.result') && ['ORDERED','IN_PROGRESS','COMPLETED','RESULT_ENTERED'].includes(o.status)"
                                                 type="button"
                                                 @click="openResultModal(o)"
                                                 class="text-teal-700 font-bold hover:underline"
                                             >
-                                                {{ o.status === 'COMPLETED' ? 'Edit Hasil' : 'Input Hasil' }}
+                                                {{ ['COMPLETED', 'RESULT_ENTERED'].includes(o.status) ? 'Edit Hasil' : 'Input Hasil' }}
                                             </button>
                                             <button
-                                                v-if="can('simrs.penunjang.result') && o.status === 'COMPLETED'"
+                                                v-if="can('simrs.penunjang.result') && ['COMPLETED','RESULT_ENTERED'].includes(o.status)"
                                                 type="button"
                                                 @click="verifyTarget = o"
                                                 class="text-emerald-700 font-bold hover:underline"
                                             >
                                                 Verifikasi
                                             </button>
+                                            <a
+                                                v-if="['COMPLETED','RESULT_ENTERED','VERIFIED'].includes(o.status) && can('simrs.print.clinical')"
+                                                :href="`/simrs/print/diagnostic/${o.id}`"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="text-slate-800 font-bold hover:underline"
+                                            >
+                                                Cetak Hasil (QR)
+                                            </a>
                                             <button
-                                                v-if="['COMPLETED','VERIFIED'].includes(o.status)"
+                                                v-else-if="['COMPLETED','RESULT_ENTERED','VERIFIED'].includes(o.status)"
                                                 type="button"
                                                 @click="triggerPrint(o)"
                                                 class="text-slate-700 font-bold hover:underline"
                                             >
                                                 Cetak
+                                            </button>
+                                            <a
+                                                v-if="o.pacs_viewer_url"
+                                                :href="o.pacs_viewer_url"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                class="text-indigo-700 font-bold hover:underline"
+                                            >
+                                                DICOM PACS
+                                            </a>
+                                            <button
+                                                v-if="o.order_type === 'LAB' && o.status !== 'CANCELLED'"
+                                                type="button"
+                                                @click="openHl7Orm(o)"
+                                                class="text-sky-700 font-bold hover:underline"
+                                            >
+                                                HL7 ORM
                                             </button>
                                             <button
                                                 v-if="can('simrs.penunjang.order') && ['ORDERED','IN_PROGRESS'].includes(o.status)"
@@ -421,6 +495,55 @@ const triggerPrint = (order) => {
                 @close="cancelTarget = null"
                 @confirm="confirmCancel"
             />
+
+            <!-- Modal Preview HL7 v2 ORM^O01 -->
+            <div
+                v-if="hl7Modal"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="hl7-modal-title"
+                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4 print:hidden"
+                @click.self="hl7Modal = null"
+            >
+                <div class="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-2xl text-xs">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div>
+                            <h3 id="hl7-modal-title" class="text-base font-bold text-slate-900">Payload HL7 v2 ORM^O01 — {{ hl7Modal.order_no }}</h3>
+                            <p class="text-[11px] text-slate-500">Format pesan order LIS terde-identifikasi untuk analyzer laboratorium.</p>
+                        </div>
+                        <button type="button" @click="hl7Modal = null" class="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-100 font-bold">&times;</button>
+                    </div>
+
+                    <div v-if="hl7Modal.loading" class="space-y-2 py-4 animate-pulse motion-reduce:animate-none">
+                        <div class="h-3.5 w-3/4 rounded bg-slate-200"></div>
+                        <div class="h-3.5 w-full rounded bg-slate-200"></div>
+                        <div class="h-3.5 w-5/6 rounded bg-slate-200"></div>
+                    </div>
+
+                    <div v-else-if="hl7Modal.error" class="rounded-xl border border-rose-200 bg-rose-50 p-4 space-y-2 text-rose-900">
+                        <div class="font-bold">{{ hl7Modal.error }}</div>
+                        <button type="button" @click="openHl7Orm(hl7Modal.order)" class="rounded-lg bg-rose-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-800">
+                            Coba Lagi
+                        </button>
+                    </div>
+
+                    <pre v-else class="rounded-xl border border-slate-200 bg-slate-950 p-4 font-mono text-[11px] leading-relaxed text-emerald-300 overflow-x-auto whitespace-pre-wrap break-all">{{ hl7Modal.payload }}</pre>
+
+                    <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                        <button
+                            v-if="hl7Modal.payload"
+                            type="button"
+                            @click="copyHl7Payload"
+                            class="rounded-xl border border-teal-300 bg-teal-50 px-4 py-2 font-bold text-teal-800 hover:bg-teal-100 transition"
+                        >
+                            {{ hl7Modal.copied ? 'Tersalin!' : 'Salin Payload' }}
+                        </button>
+                        <button type="button" @click="hl7Modal = null" class="rounded-xl border border-slate-300 px-4 py-2 font-semibold text-slate-700 hover:bg-slate-50">
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </div>
         </div>
     </AdminLayout>
 </template>

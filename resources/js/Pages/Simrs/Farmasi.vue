@@ -38,6 +38,9 @@ const page = usePage();
 const activeTab = ref('resep');
 const flashSuccess = computed(() => page.props.flash?.success);
 const flashError = computed(() => page.props.errors?.error);
+const userPerms = computed(() => page.props.auth?.user?.permissions ?? []);
+const isSuperadmin = computed(() => Boolean(page.props.auth?.user?.is_superadmin));
+const can = (perm) => isSuperadmin.value || userPerms.value.includes(perm);
 
 const receiveForm = useForm({
     medicine_id: props.medicines[0]?.id || '',
@@ -144,6 +147,15 @@ const daysUntilExpiry = (dateStr) => {
                                 </td>
                                 <td class="px-4 py-3"><StatusBadge :status="rx.status" /></td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap space-x-2">
+                                    <a
+                                        v-if="can('simrs.print.clinical')"
+                                        :href="`/simrs/print/pharmacy-labels/${rx.id}`"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="inline-flex items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
+                                    >
+                                        Cetak E-Etiket
+                                    </a>
                                     <button v-if="rx.status === 'ORDERED'" type="button" @click="dispenseTarget = rx" class="hospital-btn-primary px-3 py-1.5">
                                         Dispense (FEFO)
                                     </button>
@@ -298,6 +310,19 @@ const daysUntilExpiry = (dateStr) => {
 
             <!-- Tab SIPNAP / High-Alert / LASA -->
             <div v-if="activeTab === 'sipnap'" class="hospital-card p-5 space-y-4 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Pelaporan Narkotika &amp; Keselamatan Obat (SKP 3)</h2>
+                        <p class="text-[11px] text-slate-500">Format CSV resmi pelaporan SIPNAP Kemenkes beserta inventori High-Alert &amp; LASA.</p>
+                    </div>
+                    <a
+                        v-if="can('simrs.farmasi.view')"
+                        href="/simrs/farmasi/sipnap-export"
+                        class="hospital-btn-primary shrink-0"
+                    >
+                        Unduh CSV SIPNAP
+                    </a>
+                </div>
                 <div class="grid grid-cols-3 gap-3 tabular-nums">
                     <div class="rounded-xl bg-rose-50 border border-rose-200 p-3 font-bold text-rose-900">Narkotika (SIPNAP): {{ sipnapSummary.narcotics_count }}</div>
                     <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 font-bold text-amber-900">Obat High-Alert: {{ sipnapSummary.high_alert_count }}</div>

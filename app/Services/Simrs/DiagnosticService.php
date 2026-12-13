@@ -139,6 +139,7 @@ class DiagnosticService
                 'result_summary' => $data['result_summary'] ?? null,
                 'result_items' => $items,
                 'is_critical' => $hasCriticalFlag,
+                'critical_reported_at' => $hasCriticalFlag ? ($locked->critical_reported_at ?? now()) : null,
             ]);
 
             $this->audit->record(
@@ -168,8 +169,8 @@ class DiagnosticService
                 throw new DomainException("Hasil {$locked->order_no} sudah diverifikasi sebelumnya.", 422);
             }
 
-            if ($locked->status !== 'COMPLETED') {
-                throw new DomainException('Hasil penunjang harus berstatus COMPLETED sebelum dapat diverifikasi & dikunci.', 422);
+            if (! in_array($locked->status, ['COMPLETED', 'RESULT_ENTERED'], true)) {
+                throw new DomainException('Hasil penunjang harus berstatus COMPLETED / RESULT_ENTERED sebelum dapat diverifikasi & dikunci.', 422);
             }
 
             $locked->update([

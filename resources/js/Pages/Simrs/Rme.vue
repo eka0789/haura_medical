@@ -20,7 +20,7 @@ const props = defineProps({
 const page = usePage();
 const appName = computed(() => page.props.app_name || 'HAURA MEDICAL');
 const flashSuccess = computed(() => page.props.flash?.success);
-const flashError = computed(() => page.props.errors?.error);
+const flashError = computed(() => page.props.errors?.error || page.props.errors?.emergency_reason);
 const userPerms = computed(() => page.props.auth?.user?.permissions ?? []);
 const isSuperadmin = computed(() => Boolean(page.props.auth?.user?.is_superadmin));
 const can = (perm) => isSuperadmin.value || userPerms.value.includes(perm);
@@ -84,6 +84,24 @@ const removeRxRow = (idx) => {
 };
 
 const printResume = () => window.print();
+
+const showBreakGlass = ref(false);
+const breakingGlass = ref(false);
+const confirmBreakGlass = (reason) => {
+    if (!props.activeVisit?.patient_id) return;
+    breakingGlass.value = true;
+    router.post('/simrs/privasi-keamanan/break-glass', {
+        patient_id: props.activeVisit.patient_id,
+        visit_id: props.activeVisit.id,
+        emergency_reason: reason,
+    }, {
+        preserveScroll: true,
+        onFinish: () => {
+            breakingGlass.value = false;
+            showBreakGlass.value = false;
+        },
+    });
+};
 
 const syncingSatuSehat = ref(false);
 const triggerSatuSehatSync = () => {
@@ -196,8 +214,34 @@ const runAiCdss = async () => {
                     >
                         Order Lab / Radiologi
                     </a>
-                    <button v-if="activeVisit" type="button" @click="printResume" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition">
+                    <a
+                        v-if="activeVisit && can('simrs.print.clinical')"
+                        :href="`/simrs/print/resume-medis/${activeVisit.id}`"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition"
+                    >
+                        Cetak Resume Medis (QR TTE)
+                    </a>
+                    <button v-else-if="activeVisit" type="button" @click="printResume" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition">
                         Cetak Resume Medis
+                    </button>
+                    <a
+                        v-if="activeVisit?.patient_id && can('simrs.print.clinical')"
+                        :href="`/simrs/print/wristband/${activeVisit.patient_id}`"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                    >
+                        Gelang SKP 1
+                    </a>
+                    <button
+                        v-if="activeVisit?.patient_id && (can('simrs.rme.view') || can('simrs.igd.view'))"
+                        type="button"
+                        @click="showBreakGlass = true"
+                        class="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 transition"
+                    >
+                        Break-the-Glass
                     </button>
                 </div>
             </div>
@@ -516,6 +560,21 @@ const runAiCdss = async () => {
                 :processing="signing"
                 @close="showSignConfirm = false"
                 @confirm="confirmSignAndLock"
+            />
+
+            <!-- Break-the-Glass Emergency Access Modal -->
+            <ConfirmActionModal
+                :open="showBreakGlass"
+                :title="`Akses Darurat Break-the-Glass — ${activeVisit?.patient?.name || ''}`"
+                :description="`Tindakan ini mencatat pembukaan akses darurat PHI (No. RM: ${activeVisit?.patient?.medical_record_no || '-'}) ke log audit ISO 27799 untuk ditinjau Komite Privasi/Etik.`"
+                confirm-label="Catat Akses Darurat"
+                variant="rose"
+                require-reason
+                reason-label="Alasan Klinis Darurat (min. 10 karakter)"
+                reason-placeholder="Contoh: Pasien tidak sadar di ruang tindakan, butuh riwayat alergi segera"
+                :processing="breakingGlass"
+                @close="showBreakGlass = false"
+                @confirm="confirmBreakGlass"
             />
         </div>
     </AdminLayout>

@@ -16,7 +16,10 @@ const props = defineProps({
 
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success);
-const flashError = computed(() => page.props.errors?.error);
+const flashError = computed(() => page.props.errors?.error || page.props.errors?.emergency_reason);
+const userPerms = computed(() => page.props.auth?.user?.permissions ?? []);
+const isSuperadmin = computed(() => Boolean(page.props.auth?.user?.is_superadmin));
+const can = (perm) => isSuperadmin.value || userPerms.value.includes(perm);
 
 const form = useForm({
     name: '',
@@ -65,6 +68,24 @@ const submitTriageUpdate = () => {
     if (!triageTarget.value) return;
     triageForm.post(`/simrs/igd/${triageTarget.value.id}/triage`, {
         onSuccess: () => { triageTarget.value = null; },
+    });
+};
+
+const breakGlassTarget = ref(null);
+const breakingGlass = ref(false);
+const confirmBreakGlass = (reason) => {
+    if (!breakGlassTarget.value?.patient_id) return;
+    breakingGlass.value = true;
+    router.post('/simrs/privasi-keamanan/break-glass', {
+        patient_id: breakGlassTarget.value.patient_id,
+        visit_id: breakGlassTarget.value.id,
+        emergency_reason: reason,
+    }, {
+        preserveScroll: true,
+        onFinish: () => {
+            breakingGlass.value = false;
+            breakGlassTarget.value = null;
+        },
     });
 };
 
@@ -201,6 +222,23 @@ const runAiTriage = async () => {
                                 <td class="px-4 py-3"><StatusBadge :status="v.status" /></td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
                                     <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-700 font-bold hover:underline">RME</Link>
+                                    <a
+                                        v-if="can('simrs.print.clinical') && v.patient_id"
+                                        :href="`/simrs/print/wristband/${v.patient_id}`"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="text-slate-700 font-bold hover:underline"
+                                    >
+                                        Gelang SKP 1
+                                    </a>
+                                    <button
+                                        v-if="(can('simrs.igd.view') || can('simrs.rme.view')) && v.patient_id"
+                                        type="button"
+                                        @click="breakGlassTarget = v"
+                                        class="text-rose-700 font-bold hover:underline"
+                                    >
+                                        Break-the-Glass
+                                    </button>
                                     <button v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'" type="button" @click="openTriageModal(v, 'OBSERVATION')" class="text-amber-700 font-bold hover:underline">
                                         Update Triase / Observasi
                                     </button>
@@ -254,6 +292,20 @@ const runAiTriage = async () => {
                     </div>
                 </div>
             </ConfirmActionModal>
+
+            <ConfirmActionModal
+                :open="Boolean(breakGlassTarget)"
+                :title="`Akses Darurat Break-the-Glass — ${breakGlassTarget?.patient?.name || ''}`"
+                :description="`Kunjungan IGD ${breakGlassTarget?.visit_no || ''} (${breakGlassTarget?.patient?.medical_record_no || '-'}). Akses darurat PHI dicatat permanen ke log audit ISO 27799.`"
+                confirm-label="Catat Akses Darurat"
+                variant="rose"
+                require-reason
+                reason-label="Alasan Klinis Darurat (min. 10 karakter)"
+                reason-placeholder="Contoh: Pasien trauma tidak sadar di IGD, perlu cek riwayat medis segera"
+                :processing="breakingGlass"
+                @close="breakGlassTarget = null"
+                @confirm="confirmBreakGlass"
+            />
         </div>
     </AdminLayout>
 </template>

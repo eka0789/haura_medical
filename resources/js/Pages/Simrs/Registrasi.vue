@@ -332,6 +332,24 @@ const submitTransfer = () => {
                                 <td class="px-4 py-3"><StatusBadge :status="v.status" /></td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
                                     <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-700 font-bold hover:underline">RME</Link>
+                                    <a
+                                        v-if="can('simrs.print.clinical') && v.patient_id"
+                                        :href="`/simrs/print/wristband/${v.patient_id}`"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="text-slate-700 font-bold hover:underline"
+                                    >
+                                        Gelang SKP 1
+                                    </a>
+                                    <a
+                                        v-if="can('simrs.print.clinical') && v.status !== 'CANCELLED'"
+                                        :href="`/simrs/print/sep/${v.id}`"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="text-indigo-700 font-bold hover:underline"
+                                    >
+                                        {{ v.no_sep ? 'Cetak SEP' : 'Slip Kunjungan' }}
+                                    </a>
                                     <button
                                         v-if="can('simrs.bridging.sync') && v.status !== 'CANCELLED' && !v.no_sep"
                                         type="button"

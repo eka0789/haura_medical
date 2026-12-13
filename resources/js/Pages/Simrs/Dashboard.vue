@@ -2,6 +2,7 @@
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import EmptyState from '@/Components/Simrs/EmptyState.vue';
 import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
+import SystemHealthCard from '@/Components/Simrs/SystemHealthCard.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
@@ -13,8 +14,12 @@ const props = defineProps({
 
 const page = usePage();
 const userPerms = computed(() => page.props.auth?.user?.permissions ?? []);
+const userRoles = computed(() => page.props.auth?.user?.roles ?? []);
 const isSuperadmin = computed(() => Boolean(page.props.auth?.user?.is_superadmin));
 const can = (perm) => isSuperadmin.value || userPerms.value.includes(perm);
+const canViewSystemHealth = computed(() =>
+    isSuperadmin.value || userRoles.value.includes('admin_rs') || userRoles.value.includes('manajemen')
+);
 
 const formatCurrency = (val) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(val || 0));
 
@@ -126,6 +131,9 @@ const bedOccupancyPct = computed(() => {
                     Tinjau Stok Farmasi
                 </Link>
             </div>
+
+            <!-- ISO 22301 / 27001 System Health Telemetry (Admin RS / Manajemen) -->
+            <SystemHealthCard v-if="canViewSystemHealth" />
 
             <!-- Recent Visits Table -->
             <div class="hospital-card overflow-hidden">
