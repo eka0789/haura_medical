@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Bpjs\BpjsReferensiController;
 use App\Http\Controllers\Api\Bpjs\BpjsRujukanController;
 use App\Http\Controllers\Api\Bpjs\BpjsSukonController;
 use App\Http\Controllers\Api\Bpjs\BpjsVClaimController;
+use App\Http\Controllers\Api\Interop\InteropGatewayController;
 use App\Http\Controllers\Api\SatuSehat\AccountController;
 use App\Http\Controllers\Api\SatuSehat\AllergyIntoleranceController;
 use App\Http\Controllers\Api\SatuSehat\ChargeItemController;
@@ -206,6 +207,15 @@ Route::prefix('v1')->middleware(['throttle:api', 'client.api'])->group(function 
             Route::post('/executive-copilot', [SimrsAiController::class, 'executiveCopilot'])
                 ->middleware('permission:simrs.ai.management');
         });
+    });
+
+    Route::prefix('interop')->group(function () {
+        Route::post('/lis/hl7-oru', [InteropGatewayController::class, 'ingestHl7Oru'])
+            ->middleware('permission:simrs.penunjang.result');
+        Route::get('/lis/orders/{order}/hl7-orm', [InteropGatewayController::class, 'generateHl7Orm'])
+            ->middleware('permission:simrs.penunjang.view');
+        Route::post('/pacs/orders/{order}/study', [InteropGatewayController::class, 'attachPacsStudy'])
+            ->middleware('permission:simrs.penunjang.result');
     });
 
     Route::fallback(function () {

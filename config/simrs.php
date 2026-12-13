@@ -17,4 +17,19 @@ return [
         'type' => env('SIMRS_HOSPITAL_TYPE', 'UMUM'), // A, B, C, D, KHUSUS
         'kemkes_code' => env('BPJS_MEDICAL_RECORD_KEMENKES_CODE', '3201001'),
     ],
+    'safety' => [
+        'critical_value_sla_minutes' => (int) env('SIMRS_CRITICAL_VALUE_SLA_MINUTES', 30),
+        'tbak_sla_hours' => (int) env('SIMRS_TBAK_SLA_HOURS', 24),
+    ],
+    'privacy' => [
+        'retention_years' => (int) env('SIMRS_RME_RETENTION_YEARS', 25),
+        'break_glass_ttl_hours' => (int) env('SIMRS_BREAK_GLASS_TTL_HOURS', 4),
+    ],
+    'pacs' => [
+        'base_url' => env('PACS_VIEWER_BASE_URL', 'https://pacs.rs.local'),
+        'allowed_hosts' => array_values(array_filter(array_map(
+            static fn (string $h) => strtolower(trim($h)),
+            explode(',', (string) env('PACS_ALLOWED_HOSTS', 'pacs.rs.local,orthanc.rs.local,127.0.0.1,localhost'))
+        ))),
+    ],
 ];

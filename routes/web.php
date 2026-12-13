@@ -5,12 +5,16 @@ use App\Http\Controllers\Simrs\AuditTrailController;
 use App\Http\Controllers\Simrs\BedahKebidananController;
 use App\Http\Controllers\Simrs\CasemixController;
 use App\Http\Controllers\Simrs\ClinicalBridgingController;
+use App\Http\Controllers\Simrs\ClinicalPrintController;
+use App\Http\Controllers\Simrs\ClinicalSafetyController;
+use App\Http\Controllers\Simrs\EquipmentController;
 use App\Http\Controllers\Simrs\FarmasiController;
 use App\Http\Controllers\Simrs\IgdController;
 use App\Http\Controllers\Simrs\KasirController;
 use App\Http\Controllers\Simrs\LaporanSirsController;
 use App\Http\Controllers\Simrs\MasterDataController;
 use App\Http\Controllers\Simrs\PenunjangController;
+use App\Http\Controllers\Simrs\PrivacySecurityController;
 use App\Http\Controllers\Simrs\RawatInapController;
 use App\Http\Controllers\Simrs\RegistrasiController;
 use App\Http\Controllers\Simrs\RmeController;
@@ -34,16 +38,33 @@ use App\Http\Controllers\Web\ClientAuthController;
 use App\Http\Controllers\Web\ClientDashboardController;
 use App\Http\Controllers\Web\ClientPaymentProofController;
 use App\Http\Controllers\Web\DisplayAntreanController;
+use App\Http\Controllers\Web\HealthCheckController;
 use App\Http\Controllers\Web\LandingController;
+use App\Http\Controllers\Web\PatientPortalBookingController;
 use App\Http\Controllers\Web\PaymentProofImageController;
 use App\Http\Controllers\Web\PoliPanggilController;
 use App\Http\Controllers\Web\PostmanCollectionController;
 use App\Http\Controllers\Web\SatuSehatTesterPageController;
-use App\Support\SystemVersion;
+use App\Http\Controllers\Web\SecurityAccountController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+
+Route::get('/health/live', [HealthCheckController::class, 'live'])->name('health.live');
+Route::get('/health/ready', [HealthCheckController::class, 'ready'])->name('health.ready');
+
+Route::get('/verify-document/{hash}', [ClinicalPrintController::class, 'verifyPublic'])
+    ->middleware('throttle:60,1')
+    ->name('document.verify');
+
+Route::get('/booking', [PatientPortalBookingController::class, 'index'])->name('portal.booking');
+Route::post('/booking', [PatientPortalBookingController::class, 'store'])
+    ->middleware('throttle:register')
+    ->name('portal.booking.store');
+Route::post('/booking/check', [PatientPortalBookingController::class, 'check'])
+    ->middleware('throttle:login')
+    ->name('portal.booking.check');
 
 Route::get('/apm', [ApmKioskPageController::class, 'index'])->name('apm.kiosk');
 
@@ -64,6 +85,11 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:demo')
         ->name('login.demo');
 
+    Route::get('/login/2fa', [AdminAuthController::class, 'showTwoFactorChallenge'])->name('login.2fa');
+    Route::post('/login/2fa', [AdminAuthController::class, 'verifyTwoFactorChallenge'])
+        ->middleware('throttle:login')
+        ->name('login.2fa.verify');
+
     Route::get('/register', [ClientAuthController::class, 'create'])->name('register');
     Route::post('/register', [ClientAuthController::class, 'store'])
         ->middleware('throttle:register')
@@ -83,6 +109,12 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/account/password', [AccountPasswordController::class, 'edit'])->name('account.password.edit');
     Route::post('/account/password', [AccountPasswordController::class, 'update'])->name('account.password.update');
+
+    Route::get('/account/security', [SecurityAccountController::class, 'index'])->name('account.security');
+    Route::post('/account/security/2fa/prepare', [SecurityAccountController::class, 'prepareTwoFactor'])->name('account.security.2fa.prepare');
+    Route::post('/account/security/2fa/confirm', [SecurityAccountController::class, 'confirmTwoFactor'])->name('account.security.2fa.confirm');
+    Route::post('/account/security/2fa/disable', [SecurityAccountController::class, 'disableTwoFactor'])->name('account.security.2fa.disable');
+    Route::post('/account/security/sessions/revoke-others', [SecurityAccountController::class, 'revokeOtherSessions'])->name('account.security.sessions.revoke');
 });
 
 Route::get('/error/{status}', function (int $status) {
@@ -416,6 +448,59 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
             Route::post('/executive-copilot', [SimrsAiController::class, 'executiveCopilot'])
                 ->middleware('permission:simrs.ai.management')
                 ->name('executive-copilot');
+        });
+
+        // Phase 1: Clinical Print (QR TTE), SBAR/TBaK, Critical Value SLA & SIPNAP CSV
+        Route::prefix('print')->name('print.')->middleware('permission:simrs.print.clinical')->group(function () {
+            Route::get('/resume-medis/{visit}', [ClinicalPrintController::class, 'resumeMedis'])->name('resume-medis');
+            Route::get('/wristband/{patient}', [ClinicalPrintController::class, 'wristband'])->name('wristband');
+            Route::get('/pharmacy-labels/{prescription}', [ClinicalPrintController::class, 'pharmacyLabels'])->name('pharmacy-labels');
+            Route::get('/diagnostic/{order}', [ClinicalPrintController::class, 'diagnosticResult'])->name('diagnostic');
+            Route::get('/sep/{visit}', [ClinicalPrintController::class, 'sep'])->name('sep');
+        });
+
+        Route::get('/farmasi/sipnap-export', [ClinicalSafetyController::class, 'exportSipnapCsv'])
+            ->middleware('permission:simrs.farmasi.view')
+            ->name('farmasi.sipnap');
+
+        Route::get('/keselamatan-pasien', [ClinicalSafetyController::class, 'index'])
+            ->middleware('permission:simrs.safety.view')
+            ->name('safety');
+        Route::middleware('permission:simrs.safety.manage')->group(function () {
+            Route::post('/keselamatan-pasien/sbar', [ClinicalSafetyController::class, 'storeSbar'])->name('safety.sbar.store');
+            Route::post('/keselamatan-pasien/sbar/{handover}/confirm-tbak', [ClinicalSafetyController::class, 'confirmTbak'])->name('safety.sbar.confirm');
+            Route::post('/keselamatan-pasien/critical/{order}/acknowledge', [ClinicalSafetyController::class, 'acknowledgeCritical'])->name('safety.critical.ack');
+        });
+
+        // Phase 2: ISO 27001/27799 Privacy Governance, Break-the-Glass & UU PDP Portability
+        Route::get('/privasi-keamanan', [PrivacySecurityController::class, 'index'])
+            ->middleware('permission:simrs.audit.view|simrs.privacy.manage')
+            ->name('privacy');
+        Route::post('/privasi-keamanan/break-glass', [PrivacySecurityController::class, 'storeBreakGlass'])
+            ->middleware('permission:simrs.rme.view|simrs.igd.view')
+            ->name('privacy.break-glass.store');
+        Route::post('/privasi-keamanan/break-glass/{access}/review', [PrivacySecurityController::class, 'reviewBreakGlass'])
+            ->middleware('permission:simrs.privacy.manage')
+            ->name('privacy.break-glass.review');
+        Route::post('/privasi-keamanan/consents', [PrivacySecurityController::class, 'storeConsent'])
+            ->middleware('permission:simrs.registrasi.manage|simrs.privacy.manage')
+            ->name('privacy.consents.store');
+        Route::get('/privasi-keamanan/patients/{patient}/portability-export', [PrivacySecurityController::class, 'exportPatientPortability'])
+            ->middleware('permission:simrs.privacy.manage')
+            ->name('privacy.portability');
+
+        // Phase 3: ISO 22301 Operational System Telemetry
+        Route::get('/system-health', [HealthCheckController::class, 'systemTelemetry'])
+            ->middleware('role:superadmin|admin_rs|manajemen')
+            ->name('system-health');
+
+        // Phase 4: IPSRS Medical Equipment & Calibration Registry (MFK)
+        Route::get('/ipsrs-alkes', [EquipmentController::class, 'index'])
+            ->middleware('permission:simrs.equipment.view')
+            ->name('equipment');
+        Route::middleware('permission:simrs.equipment.manage')->group(function () {
+            Route::post('/ipsrs-alkes/equipment', [EquipmentController::class, 'store'])->name('equipment.store');
+            Route::post('/ipsrs-alkes/equipment/{equipment}/maintenance', [EquipmentController::class, 'storeMaintenance'])->name('equipment.maintenance.store');
         });
     });
 

@@ -9,6 +9,7 @@ use App\Models\Simrs\ChartOfAccount;
 use App\Models\Simrs\FiscalPeriod;
 use App\Models\Simrs\IcdCode;
 use App\Models\Simrs\Insurer;
+use App\Models\Simrs\MedicalEquipment;
 use App\Models\Simrs\Medicine;
 use App\Models\Simrs\MedicineBatch;
 use App\Models\Simrs\Room;
@@ -281,5 +282,96 @@ class SimrsMasterSeeder extends Seeder
                 'status' => 'OPEN',
             ]
         );
+
+        // 10. Medical Equipment Registry (IPSRS / Kalibrasi MFK)
+        $equipments = [
+            [
+                'asset_code' => 'ALK-RAD-001',
+                'name' => 'CT Scan Multi-Slice 64',
+                'category' => 'RADIOLOGY',
+                'brand_model' => 'Siemens Somatom Go',
+                'serial_number' => 'SN-CT-202501',
+                'location_unit' => 'Instalasi Radiologi',
+                'risk_level' => 'HIGH',
+                'status' => 'OPERATIONAL',
+                'last_calibrated_at' => $now->copy()->subMonths(6)->toDateString(),
+                'next_calibration_due' => $now->copy()->addMonths(6)->toDateString(),
+                'calibration_certificate_no' => 'BPF-CAL-2026-011',
+                'vendor_name' => 'PT Kalibrasi Medika Nusantara',
+            ],
+            [
+                'asset_code' => 'ALK-LAB-001',
+                'name' => 'Hematology Analyzer 5-Part',
+                'category' => 'DIAGNOSTIC',
+                'brand_model' => 'Sysmex XN-1000',
+                'serial_number' => 'SN-HEM-88412',
+                'location_unit' => 'Laboratorium Patologi Klinik',
+                'risk_level' => 'HIGH',
+                'status' => 'OPERATIONAL',
+                'last_calibrated_at' => $now->copy()->subMonths(11)->toDateString(),
+                'next_calibration_due' => $now->copy()->addDays(15)->toDateString(),
+                'calibration_certificate_no' => 'BPF-CAL-2026-024',
+                'vendor_name' => 'PT Labindo Presisi',
+            ],
+            [
+                'asset_code' => 'ALK-IGD-001',
+                'name' => 'Defibrillator Biphasic Monitor',
+                'category' => 'LIFE_SUPPORT',
+                'brand_model' => 'Mindray BeneHeart D6',
+                'serial_number' => 'SN-DEF-44109',
+                'location_unit' => 'IGD Zona Merah',
+                'risk_level' => 'HIGH',
+                'status' => 'OPERATIONAL',
+                'last_calibrated_at' => $now->copy()->subMonths(4)->toDateString(),
+                'next_calibration_due' => $now->copy()->addMonths(8)->toDateString(),
+                'calibration_certificate_no' => 'BPF-CAL-2026-039',
+                'vendor_name' => 'PT Kalibrasi Medika Nusantara',
+            ],
+            [
+                'asset_code' => 'ALK-ICU-001',
+                'name' => 'ICU Mechanical Ventilator',
+                'category' => 'LIFE_SUPPORT',
+                'brand_model' => 'Drager Evita V600',
+                'serial_number' => 'SN-VEN-90123',
+                'location_unit' => 'Ruang ICU Sentral',
+                'risk_level' => 'HIGH',
+                'status' => 'OPERATIONAL',
+                'last_calibrated_at' => $now->copy()->subMonths(5)->toDateString(),
+                'next_calibration_due' => $now->copy()->addMonths(7)->toDateString(),
+                'calibration_certificate_no' => 'BPF-CAL-2026-042',
+                'vendor_name' => 'PT Drager Medika',
+            ],
+            [
+                'asset_code' => 'ALK-USG-001',
+                'name' => 'USG 4D Doppler Abdomen & OBG',
+                'category' => 'DIAGNOSTIC',
+                'brand_model' => 'GE Voluson S10',
+                'serial_number' => 'SN-USG-33120',
+                'location_unit' => 'Poliklinik Kandungan & Radiologi',
+                'risk_level' => 'MEDIUM',
+                'status' => 'OPERATIONAL',
+                'last_calibrated_at' => $now->copy()->subMonths(3)->toDateString(),
+                'next_calibration_due' => $now->copy()->addMonths(9)->toDateString(),
+                'calibration_certificate_no' => 'BPF-CAL-2026-055',
+                'vendor_name' => 'PT Medtech Calibration',
+            ],
+            [
+                'asset_code' => 'ALK-CSSD-001',
+                'name' => 'Autoclave Steam Sterilizer 250L',
+                'category' => 'STERILIZATION',
+                'brand_model' => 'Getinge HS66',
+                'serial_number' => 'SN-AUT-77310',
+                'location_unit' => 'Unit CSSD Sentral',
+                'risk_level' => 'MEDIUM',
+                'status' => 'CALIBRATION_DUE',
+                'last_calibrated_at' => $now->copy()->subMonths(13)->toDateString(),
+                'next_calibration_due' => $now->copy()->subDays(5)->toDateString(),
+                'calibration_certificate_no' => 'BPF-CAL-2025-199',
+                'vendor_name' => 'PT Medtech Calibration',
+            ],
+        ];
+        foreach ($equipments as $eq) {
+            MedicalEquipment::updateOrCreate(['asset_code' => $eq['asset_code']], $eq);
+        }
     }
 }

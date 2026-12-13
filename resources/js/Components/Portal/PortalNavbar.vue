@@ -107,6 +107,12 @@ onBeforeUnmount(() => {
                         Portal Staf
                     </Link>
                     <Link
+                        href="/booking"
+                        class="hidden md:inline-flex h-11 lg:h-9 items-center justify-center rounded-lg border border-teal-300 bg-teal-50 px-3.5 text-xs font-bold text-teal-900 hover:bg-teal-100 transition-colors whitespace-nowrap"
+                    >
+                        Booking Online
+                    </Link>
+                    <Link
                         href="/apm"
                         class="inline-flex h-11 lg:h-9 items-center justify-center rounded-lg bg-teal-800 px-4 text-xs font-bold text-white hover:bg-teal-900 active:scale-[0.985] transition-all whitespace-nowrap"
                     >
@@ -158,6 +164,13 @@ onBeforeUnmount(() => {
                     </Link>
                 </template>
                 <template v-else>
+                    <Link
+                        href="/booking"
+                        class="flex min-h-11 items-center justify-center rounded-xl border border-teal-300 bg-teal-50 px-4 text-sm font-bold text-teal-900 hover:bg-teal-100"
+                        @click="closeMobileMenu"
+                    >
+                        Booking Poliklinik Online
+                    </Link>
                     <Link
                         href="/apm"
                         class="flex min-h-11 items-center justify-center rounded-xl bg-teal-800 px-4 text-sm font-bold text-white hover:bg-teal-900"

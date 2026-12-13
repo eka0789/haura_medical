@@ -16,7 +16,7 @@ services:
       - ./data/storage:/var/www/html/storage
       - ./data/database:/var/www/html/database/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -96,6 +96,27 @@ services:
       retries: 5
     volumes:
       - ./data/mysql:/var/lib/mysql
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: simrs-postgres
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${DB_DATABASE:-simrs}"
+      POSTGRES_USER: "${DB_USERNAME:-simrs}"
+      POSTGRES_PASSWORD: "${DB_PASSWORD:?POSTGRES DB_PASSWORD wajib diisi}"
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-simrs} -d ${DB_DATABASE:-simrs}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }

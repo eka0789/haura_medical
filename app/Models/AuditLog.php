@@ -23,6 +23,8 @@ class AuditLog extends Model
         'reason',
         'ip_address',
         'user_agent',
+        'prev_hash',
+        'row_hash',
         'created_at',
     ];
 

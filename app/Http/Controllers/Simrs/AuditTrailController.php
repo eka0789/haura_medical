@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Simrs;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\IntegrationSyncLog;
+use App\Services\Audit\AuditTrailService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,6 +28,7 @@ class AuditTrailController extends Controller
             'filters' => ['action' => $action],
             'auditLogs' => $logs,
             'syncLogs' => $syncLogs,
+            'integrityChain' => AuditTrailService::verifyIntegrityChain(500),
         ]);
     }
 }

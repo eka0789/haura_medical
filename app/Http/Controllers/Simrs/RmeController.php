@@ -8,6 +8,7 @@ use App\Models\Simrs\MedicalRecord;
 use App\Models\Simrs\Medicine;
 use App\Models\Simrs\Tariff;
 use App\Models\Simrs\Visit;
+use App\Services\Audit\AuditTrailService;
 use App\Services\Simrs\MedicalRecordService;
 use App\Services\Simrs\PharmacyService;
 use DomainException;
@@ -40,6 +41,10 @@ class RmeController extends Controller
                 'patient', 'poliklinik', 'doctor', 'medicalRecord.addendums', 'medicalRecord.signer', 'prescriptions.items.medicine',
             ])->find($selectedVisitId)
             : $visits->first();
+
+        if ($activeVisit) {
+            AuditTrailService::recordPhiAccess('phi.read', 'rme', Visit::class, $activeVisit->id, 'Akses Rekam Medis Elektronik', $request);
+        }
 
         $icd10 = IcdCode::where('system', 'ICD-10')->where('is_active', true)->orderBy('code')->limit(50)->get(['code', 'description', 'description_id']);
         $selectedCode = $activeVisit?->medicalRecord?->primary_icd10;

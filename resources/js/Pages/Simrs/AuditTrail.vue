@@ -9,6 +9,7 @@ const props = defineProps({
     filters: { type: Object, default: () => ({ action: '' }) },
     auditLogs: { type: Array, default: () => [] },
     syncLogs: { type: Array, default: () => [] },
+    integrityChain: { type: Object, default: () => ({ verified: true, checked_count: 0, message: '' }) },
 });
 
 const actionFilter = ref(props.filters.action || '');
@@ -34,6 +35,15 @@ const filterLogs = () => router.get('/simrs/audit-trail', { action: actionFilter
                 </form>
             </div>
 
+            <div class="hospital-card p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 text-xs">
+                    <StatusBadge :status="integrityChain.verified ? 'VERIFIED' : 'FAILED'" />
+                    <span class="font-bold text-slate-900">Integritas Hash-Chain Audit Log:</span>
+                    <span class="text-slate-600">{{ integrityChain.message }}</span>
+                </div>
+                <span class="text-[11px] font-mono text-slate-500 tabular-nums">{{ integrityChain.checked_count }} baris terverifikasi</span>
+            </div>
+
             <div class="hospital-card overflow-hidden">
                 <div class="px-6 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">Audit Log Operasional (Immutable)</div>
                 <EmptyState v-if="auditLogs.length === 0" title="Belum ada log audit tercatat" description="Aktivitas login, RME, farmasi, dan kasir akan otomatis direkam di sini." />
@@ -53,6 +63,15 @@ const filterLogs = () => router.get('/simrs/audit-trail', { action: actionFilter
                         </tbody>
                     </table>
                 </div>
+            </div>
+
+            <div class="hospital-card p-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 text-xs">
+                    <StatusBadge :status="integrityChain.verified ? 'VERIFIED' : 'FAILED'" />
+                    <span class="font-bold text-slate-900">Integritas Hash-Chain Audit Log:</span>
+                    <span class="text-slate-600">{{ integrityChain.message }}</span>
+                </div>
+                <span class="text-[11px] font-mono text-slate-500 tabular-nums">{{ integrityChain.checked_count }} baris terverifikasi</span>
             </div>
 
             <div class="hospital-card overflow-hidden">

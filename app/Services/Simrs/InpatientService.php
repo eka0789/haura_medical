@@ -363,6 +363,9 @@ class InpatientService
                 'status' => $status,
                 'administered_by' => $actor->id,
                 'notes' => $data['notes'] ?? null,
+                'patient_barcode_scanned' => (bool) ($data['patient_barcode_scanned'] ?? false),
+                'medicine_barcode_scanned' => (bool) ($data['medicine_barcode_scanned'] ?? false),
+                'verified_five_rights' => (bool) ($data['verified_five_rights'] ?? false),
             ]);
 
             $this->audit->record(

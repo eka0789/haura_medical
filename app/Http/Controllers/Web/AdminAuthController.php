@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\Audit\AuditTrailService;
+use App\Services\Security\TotpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -83,8 +84,92 @@ class AdminAuthController extends Controller
             ]);
         }
 
+        if ($user && $user->hasTwoFactorEnabled()) {
+            $remember = (bool) $request->boolean('remember', false);
+            Auth::logout();
+            $request->session()->put('pending_2fa_user_id', $user->id);
+            $request->session()->put('pending_2fa_remember', $remember);
+            $request->session()->put('pending_2fa_expires_at', now()->addMinutes(5)->timestamp);
+
+            return redirect()->route('login.2fa');
+        }
+
         AuditTrailService::record('auth.login', 'auth', User::class, $user->id, null, ['email' => $user->email], null, $request);
 
+        return $this->redirectAfterLogin($user);
+    }
+
+    public function showTwoFactorChallenge(Request $request): Response|RedirectResponse
+    {
+        if (! $request->session()->has('pending_2fa_user_id')) {
+            return redirect()->route('login');
+        }
+
+        return Inertia::render('Auth/TwoFactorChallenge');
+    }
+
+    public function verifyTwoFactorChallenge(Request $request, TotpService $totp): RedirectResponse
+    {
+        $validated = $request->validate([
+            'code' => ['required', 'string', 'max:32'],
+        ]);
+
+        $userId = $request->session()->get('pending_2fa_user_id');
+        $expiresAt = (int) $request->session()->get('pending_2fa_expires_at', 0);
+
+        if (! $userId || $expiresAt < now()->timestamp) {
+            $request->session()->forget(['pending_2fa_user_id', 'pending_2fa_remember', 'pending_2fa_expires_at']);
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Sesi verifikasi 2FA telah kedaluwarsa. Silakan masuk ulang.',
+            ]);
+        }
+
+        $user = User::query()->find($userId);
+        if (! $user || ! $user->hasTwoFactorEnabled()) {
+            $request->session()->forget(['pending_2fa_user_id', 'pending_2fa_remember', 'pending_2fa_expires_at']);
+
+            return redirect()->route('login');
+        }
+
+        $code = trim($validated['code']);
+        $validTotp = $totp->verifyCode((string) $user->two_factor_secret, $code);
+        $validRecovery = false;
+
+        if (! $validTotp) {
+            $recoveryCodes = (array) ($user->two_factor_recovery_codes ?? []);
+            $idx = array_search(strtoupper($code), array_map('strtoupper', $recoveryCodes), true);
+            if ($idx !== false) {
+                $validRecovery = true;
+                unset($recoveryCodes[$idx]);
+                $user->forceFill(['two_factor_recovery_codes' => array_values($recoveryCodes)])->save();
+            }
+        }
+
+        if (! $validTotp && ! $validRecovery) {
+            AuditTrailService::record('auth.2fa_failed', 'auth', User::class, $user->id, null, null, null, $request, $user);
+
+            throw ValidationException::withMessages([
+                'code' => 'Kode autentikator atau kode pemulihan tidak valid.',
+            ]);
+        }
+
+        $remember = (bool) $request->session()->get('pending_2fa_remember', false);
+        $request->session()->forget(['pending_2fa_user_id', 'pending_2fa_remember', 'pending_2fa_expires_at']);
+
+        Auth::loginUsingId($user->id, $remember);
+        $request->session()->regenerate();
+
+        AuditTrailService::record('auth.login_2fa', 'auth', User::class, $user->id, null, [
+            'email' => $user->email,
+            'method' => $validRecovery ? 'recovery_code' : 'totp',
+        ], null, $request, $user);
+
+        return $this->redirectAfterLogin($user);
+    }
+
+    private function redirectAfterLogin(User $user): RedirectResponse
+    {
         if ($user->hasRole('superadmin')) {
             return redirect()->route('admin.clients');
         }

@@ -21,6 +21,9 @@ class MedicationAdministration extends Model
         'status',
         'administered_by',
         'notes',
+        'patient_barcode_scanned',
+        'medicine_barcode_scanned',
+        'verified_five_rights',
     ];
 
     protected function casts(): array
@@ -28,6 +31,9 @@ class MedicationAdministration extends Model
         return [
             'scheduled_at' => 'datetime',
             'administered_at' => 'datetime',
+            'patient_barcode_scanned' => 'boolean',
+            'medicine_barcode_scanned' => 'boolean',
+            'verified_five_rights' => 'boolean',
         ];
     }
 

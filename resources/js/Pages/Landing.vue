@@ -293,6 +293,12 @@ onBeforeUnmount(() => {
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                                 </svg>
                             </Link>
+                            <Link
+                                href="/booking"
+                                class="inline-flex min-h-12 items-center justify-center rounded-xl border border-teal-700 bg-teal-50 px-5 text-sm font-bold text-teal-900 hover:bg-teal-100 transition-colors"
+                            >
+                                Booking Online
+                            </Link>
                             <a
                                 href="#jadwal-dokter"
                                 class="inline-flex min-h-12 items-center justify-center rounded-xl border border-slate-300 bg-white px-6 text-sm font-bold text-slate-800 hover:bg-slate-50 active:bg-slate-100 transition-colors"
@@ -612,6 +618,7 @@ onBeforeUnmount(() => {
                             <li><a href="#layanan" class="hover:text-teal-800 transition-colors">Unit Pelayanan RS</a></li>
                             <li><a href="#jadwal-dokter" class="hover:text-teal-800 transition-colors">Jadwal Praktik Dokter</a></li>
                             <li><a href="#ketersediaan-bed" class="hover:text-teal-800 transition-colors">Ketersediaan Kamar Rawat Inap</a></li>
+                            <li><Link href="/booking" class="hover:text-teal-800 transition-colors">Booking Poliklinik Online</Link></li>
                             <li><Link href="/apm" class="hover:text-teal-800 transition-colors">Anjungan Mandiri (APM)</Link></li>
                             <li><Link href="/display/antrean" class="hover:text-teal-800 transition-colors">Display TV Antrean Poli</Link></li>
                         </ul>

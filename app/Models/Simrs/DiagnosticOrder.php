@@ -22,6 +22,14 @@ class DiagnosticOrder extends Model
         'result_summary',
         'result_items',
         'is_critical',
+        'critical_reported_at',
+        'critical_notified_to',
+        'critical_acknowledged_by',
+        'critical_acknowledged_at',
+        'critical_sla_minutes',
+        'lis_external_id',
+        'dicom_study_uid',
+        'pacs_viewer_url',
         'verified_by',
         'verified_at',
         'satusehat_service_request_id',
@@ -34,6 +42,9 @@ class DiagnosticOrder extends Model
             'result_summary' => 'encrypted',
             'result_items' => 'array',
             'is_critical' => 'boolean',
+            'critical_reported_at' => 'datetime',
+            'critical_acknowledged_at' => 'datetime',
+            'critical_sla_minutes' => 'integer',
             'verified_at' => 'datetime',
         ];
     }
@@ -56,6 +67,11 @@ class DiagnosticOrder extends Model
     public function verifiedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'verified_by');
+    }
+
+    public function criticalAcknowledgedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'critical_acknowledged_by');
     }
 
     public function tariff(): BelongsTo

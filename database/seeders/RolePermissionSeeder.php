@@ -82,6 +82,12 @@ class RolePermissionSeeder extends Seeder
             'simrs.sirs.view',
             'simrs.ai.clinical',
             'simrs.ai.management',
+            'simrs.safety.view',
+            'simrs.safety.manage',
+            'simrs.print.clinical',
+            'simrs.privacy.manage',
+            'simrs.equipment.view',
+            'simrs.equipment.manage',
         ];
 
         foreach ($permissions as $permission) {
@@ -131,6 +137,9 @@ class RolePermissionSeeder extends Seeder
             'simrs.mutu.view',
             'simrs.mutu.manage',
             'simrs.ai.clinical',
+            'simrs.safety.view',
+            'simrs.safety.manage',
+            'simrs.print.clinical',
             'antrean-rs.view',
             'antrean-rs.edit',
         ]);
@@ -156,6 +165,10 @@ class RolePermissionSeeder extends Seeder
             'simrs.mutu.view',
             'simrs.mutu.manage',
             'simrs.ai.clinical',
+            'simrs.safety.view',
+            'simrs.safety.manage',
+            'simrs.print.clinical',
+            'simrs.equipment.view',
             'antrean-rs.view',
             'antrean-rs.edit',
         ]);
@@ -190,6 +203,7 @@ class RolePermissionSeeder extends Seeder
             'simrs.mutu.view',
             'simrs.mutu.manage',
             'simrs.ai.clinical',
+            'simrs.print.clinical',
         ]);
 
         $pendaftaran->syncPermissions([
@@ -205,6 +219,7 @@ class RolePermissionSeeder extends Seeder
             'simrs.igd.view',
             'simrs.igd.manage',
             'simrs.bridging.sync',
+            'simrs.print.clinical',
         ]);
 
         $penunjang->syncPermissions([
@@ -214,6 +229,11 @@ class RolePermissionSeeder extends Seeder
             'simrs.penunjang.result',
             'simrs.unit-khusus.view',
             'simrs.unit-khusus.manage',
+            'simrs.safety.view',
+            'simrs.safety.manage',
+            'simrs.print.clinical',
+            'simrs.equipment.view',
+            'simrs.equipment.manage',
         ]);
 
         $kasir->syncPermissions([
@@ -251,6 +271,9 @@ class RolePermissionSeeder extends Seeder
             'simrs.mutu.view',
             'simrs.sirs.view',
             'simrs.ai.management',
+            'simrs.safety.view',
+            'simrs.privacy.manage',
+            'simrs.equipment.view',
         ]);
 
         $demoRole->syncPermissions([

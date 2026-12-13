@@ -159,6 +159,9 @@ class RawatInapController extends Controller
             'route' => ['required', 'in:ORAL,IV,IM,SC,TOPICAL,INHALASI'],
             'status' => ['required', 'in:GIVEN,HELD,REFUSED'],
             'notes' => ['nullable', 'string', 'max:255'],
+            'patient_barcode_scanned' => ['nullable', 'boolean'],
+            'medicine_barcode_scanned' => ['nullable', 'boolean'],
+            'verified_five_rights' => ['nullable', 'boolean'],
         ]);
 
         try {
