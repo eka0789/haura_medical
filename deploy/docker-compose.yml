@@ -1,0 +1,101 @@
+services:
+  simrs-api:
+    build: .
+    image: simrs-api:local
+    container_name: simrs-api
+    restart: unless-stopped
+    ports: ["127.0.0.1:8090:8080"]
+    env_file: .env
+    environment:
+      TZ: "Asia/Jakarta"
+      AUTORUN_ENABLED: "true"
+      PHP_OPCACHE_ENABLE: "1"
+      # Kode di dalam image tidak pernah berubah (tiap deploy = image baru), jadi tidak perlu cek file tiap request.
+      PHP_OPCACHE_VALIDATE_TIMESTAMPS: "0"
+    volumes:
+      - ./data/storage:/var/www/html/storage
+      - ./data/database:/var/www/html/database/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/up || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  simrs-queue:
+    image: simrs-api:local
+    container_name: simrs-queue
+    restart: unless-stopped
+    depends_on:
+      simrs-api:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      TZ: "Asia/Jakarta"
+      AUTORUN_ENABLED: "false"
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90", "--sleep=3"]
+    volumes:
+      - ./data/storage:/var/www/html/storage
+      - ./data/database:/var/www/html/database/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  simrs-scheduler:
+    image: simrs-api:local
+    container_name: simrs-scheduler
+    restart: unless-stopped
+    depends_on:
+      simrs-api:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      TZ: "Asia/Jakarta"
+      AUTORUN_ENABLED: "false"
+    command: ["php", "artisan", "schedule:work"]
+    volumes:
+      - ./data/storage:/var/www/html/storage
+      - ./data/database:/var/www/html/database/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  redis:
+    image: redis:7-alpine
+    container_name: simrs-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+    volumes:
+      - ./data/redis:/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  mysql:
+    image: mysql:8.4
+    container_name: simrs-mysql
+    profiles: ["mysql"]
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: "${DB_DATABASE:-simrs}"
+      MYSQL_USER: "${DB_USERNAME:-simrs}"
+      MYSQL_PASSWORD: "${DB_PASSWORD:-secret}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-root_secret}"
+    ports: ["127.0.0.1:3306:3306"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

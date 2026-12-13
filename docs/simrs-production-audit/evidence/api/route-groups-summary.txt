@@ -1,0 +1,21 @@
+﻿Total routes: 190
+
+api                  103
+simrs                39
+admin                26
+client               3
+poli                 3
+register             2
+login                2
+up                   1
+sitemap.xml          1
+sanctum              1
+robots.txt           1
+payment-proofs       1
+display              1
+demo-login           1
+apm                  1
+downloads            1
+logout               1
+                     1
+error                1

@@ -1,0 +1,4 @@
+﻿bpjs-medical-record.template.json      bytes=39576   nik_matches=2   phone_matches=1   keys=resourceType,id,meta,identifier,type,entry
+bundle-C20260214000001.json            bytes=57635   nik_matches=2   phone_matches=1   keys=resourceType,id,meta,identifier,type,entry
+sampling.json                          bytes=435211  nik_matches=5   phone_matches=9   keys=resourceType,id,meta,identifier,type,entry
+sampling.normalized.json               bytes=318750  nik_matches=5   phone_matches=9   keys=resourceType,id,meta,identifier,type,entry

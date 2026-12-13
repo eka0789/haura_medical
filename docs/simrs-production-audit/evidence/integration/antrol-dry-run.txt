@@ -1,0 +1,11 @@
+﻿===============================================================
+   SIMRS GATEWAY — BPJS ANTREAN ONLINE SYNC AGENT v2.1         
+===============================================================
+Target Tanggal : Dinamis (Hari Ini)
+Mode Eksekusi  : Single Pass
+PERINGATAN     : Mode Dry-Run Aktif (Simulasi, tidak mengirim ke BPJS)
+
+ [DRY-RUN] Booking: JKN261001 | Task 1 | Waktu: 2026-12-13 10:27:30 (1797132450476ms)
+ [DRY-RUN] Booking: JKN261001 | Task 2 | Waktu: 2026-12-13 10:29:10 (1797132550476ms)
+[11:47:14] Diproses: 1 antrean, 2 task diperbarui.
+Sinkronisasi SIMRS ke BPJS Antrol selesai.
