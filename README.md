@@ -1,241 +1,247 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/ahmadfauzirahman99/simrs-api/feat/client-portal-dan-deploy/public/favicon.svg" width="80" alt="SIMRS Gateway Logo" />
+  <img src="public/favicon.svg" width="72" alt="HAURA MEDICAL Logo" />
 </p>
 
-<h1 align="center">SIMRS Gateway & Simulator BPJS / SATUSEHAT</h1>
+<h1 align="center">HAURA MEDICAL — Sistem Informasi Manajemen Rumah Sakit (SIMRS)</h1>
 
 <p align="center">
-  <strong>Platform Open-Source Bridging Layanan Kesehatan (BPJS VClaim, Antrol, Rekam Medis & Kemenkes SATUSEHAT) Siap Pakai untuk Rumah Sakit & Faskes Indonesia.</strong>
+  <strong>Platform SIMRS Terpadu End-to-End, Portal Layanan Rumah Sakit, Anjungan Pasien Mandiri (APM), AI Clinical Copilot (UU PDP), serta Bridging BPJS Kesehatan &amp; Kemenkes SATUSEHAT FHIR R4.</strong>
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-0f766e.svg?style=flat-square" alt="MIT License" /></a>
   <a href="https://laravel.com"><img src="https://img.shields.io/badge/Laravel-12.x-FF2D20?style=flat-square&logo=laravel&logoColor=white" alt="Laravel 12" /></a>
-  <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Vue.js-3.x-4FC08D?style=flat-square&logo=vue.js&logoColor=white" alt="Vue 3" /></a>
-  <a href="https://saweria.co/fauzirahman05"><img src="https://img.shields.io/badge/Saweria-Traktir%20Kopi-FF813F?style=flat-square&logo=kofi&logoColor=white" alt="Dukung via Saweria" /></a>
-  <img src="https://img.shields.io/badge/Endpoints-209%20Tested-0284c7?style=flat-square" alt="209 Endpoints" />
-  <img src="https://img.shields.io/badge/Regulasi-PMK%2024%20%2F%20UU%20PDP-059669?style=flat-square" alt="Kepatuhan PMK 24" />
+  <a href="https://vuejs.org"><img src="https://img.shields.io/badge/Vue.js-3%20%2B%20Inertia-4FC08D?style=flat-square&logo=vue.js&logoColor=white" alt="Vue 3 & Inertia" /></a>
+  <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind%20CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" /></a>
+  <img src="https://img.shields.io/badge/Bridging-BPJS%20%26%20SATUSEHAT-0284c7?style=flat-square" alt="BPJS & SATUSEHAT" />
+  <img src="https://img.shields.io/badge/Kepatuhan-PMK%2024%2F2022%20%26%20UU%20PDP-15803d?style=flat-square" alt="Kepatuhan PMK 24/2022 & UU PDP" />
 </p>
 
 <p align="center">
-  <a href="https://haurakirana.my.id" target="_blank"><strong>🌐 Live Demo & Web Simulator: haurakirana.my.id</strong></a>
-</p>
-
-<p align="center">
-  <a href="#-live-demo--preview-aplikasi">🌐 Live Demo</a> •
-  <a href="#-unduh-langsung-gratis">📦 Unduh Gratis</a> •
-  <a href="#-fitur-utama">✨ Fitur</a> •
-  <a href="#-antrean-online--layar-sentuh-apm-kiosk">🖥️ APM & Display TV</a> •
-  <a href="#-arsitektur--kepatuhan-pmk-24">🏛️ Arsitektur</a> •
-  <a href="#-instalasi-cepat">🚀 Instalasi</a> •
-  <a href="#-dukung-proyek-saweria">☕ Donasi</a>
+  <a href="#-preview-tampilan-aplikasi">Preview UI</a> &bull;
+  <a href="#-modul--kapabilitas-utama">Modul Utama</a> &bull;
+  <a href="#-keamanan--kepatuhan-regulasi">Keamanan &amp; Regulasi</a> &bull;
+  <a href="#-arsitektur-sistem">Arsitektur</a> &bull;
+  <a href="#-instalasi--menjalankan-lokal">Instalasi</a> &bull;
+  <a href="#-konfigurasi-environment">Konfigurasi</a> &bull;
+  <a href="#-pengujian-otomatis">Pengujian</a>
 </p>
 
 ---
 
-## 🌐 Live Demo & Preview Aplikasi
+## Preview Tampilan Aplikasi
 
-Mau langsung melihat dan mencoba aplikasi yang sudah berjalan tanpa perlu instalasi di komputer Anda? Kunjungi tautan live berikut:
+Seluruh tampilan di bawah diambil langsung dari aplikasi yang berjalan secara lokal menggunakan data master SIMRS (`SimrsMasterSeeder`).
 
-👉 **[https://haurakirana.my.id](https://haurakirana.my.id)**
-
-| Layanan / Halaman | Tautan Langsung | Keterangan |
-|---|---|---|
-| **Landing Page Utama** | [haurakirana.my.id](https://haurakirana.my.id) | Katalog modul, arsitektur, dan tautan unduh |
-| **Studio Testing BPJS & SatuSehat** | [haurakirana.my.id/login](https://haurakirana.my.id/login) | Simulator 209 endpoint BPJS & SatuSehat |
-| **Display TV Antrean Poli** | [haurakirana.my.id/display/antrean](https://haurakirana.my.id/display/antrean) | Layar ruang tunggu TV dengan pemanggilan suara |
-| **Layar Sentuh APM Mandiri** | [haurakirana.my.id/apm](https://haurakirana.my.id/apm) | Kiosk anjungan check-in Mobile JKN & pendaftaran pasien |
-| **Layar Panggil Dokter/Perawat** | [haurakirana.my.id/poli/panggil](https://haurakirana.my.id/poli/panggil) | Kontrol pemanggilan antrean per poli |
-
----
-## 🎯 Mengapa SIMRS Gateway?
-
-Bridging API BPJS Kesehatan dan SATUSEHAT sering menjadi momok bagi tim IT Rumah Sakit:
-1. **Kompleksitas Enkripsi**: Menghitung HMAC-SHA256 timestamp signature, enkripsi AES-256-CBC, dan dekompresi LZ-string yang rentan gagal.
-2. **Kepatuhan Task ID Antrean**: Pelaporan waktu tunggu pasien poliklinik (Task 1 sampai Task 7) ke BPJS Mobile JKN.
-3. **Kepatuhan Privasi (UU PDP & PMK 24/2022)**: Data rekam medis pasien **wajib berada di server lokal (On-Premise)**, bukan di cloud pihak ketiga.
-
-**SIMRS Gateway menyelesaikan semua masalah tersebut:** Anda cukup mengirim dan menerima **JSON biasa** ke gateway lokal ini, dan seluruh enkripsi, dekompresi, bridging, hingga simulator pengujian diurus secara otomatis!
-
----
-
-## 📦 Unduh Langsung (Gratis)
-
-| Paket | Format | Tautan Unduhan |
-|---|---|---|
-| **Full Source Code (v3.0)** | `.zip` | 👉 [**Download Source Code (.ZIP)**](https://github.com/ahmadfauzirahman99/simrs-api/archive/refs/heads/pmaster.zip) |
-| **Postman Collection (209 Endpoint)** | `.json` | 👉 [**Download Postman Collection**](https://haurakirana.my.id/downloads/postman-collection) |
-| **Koleksi Resmi GitHub** | `git clone` | `https://github.com/ahmadfauzirahman99/simrs-api.git` |
-
----
-
-## ✨ Fitur Utama
-
-### 1. Modul BPJS Kesehatan Terlengkap (209 Endpoint)
-- **VClaim v2 & v3**: Registrasi SEP, riwayat rujukan, Surat Kontrol, SPRI, monitoring klaim & diagnosa ICD-10/ICD-9.
-- **Antrean Farmasi & Poli (Antrol)**: Pendaftaran antrean poliklinik, pembatalan, pembaruan waktu tunggu, dan monitoring sisa kuota.
-- **Rekam Medis Elektronik (E-Klaim / Sharing Rekam Medis)**: Ekstraksi dan enkripsi bundle resume medis terpadu sesuai standar BPJS.
-- **Auto Cipher Engine**: HMAC-SHA256 signature generator + AES-256-CBC cipher + LZ-string decompressor transparan.
-
-### 2. Modul Kemenkes SATUSEHAT (FHIR R4)
-- **Token Manager**: Generate & cache token OAuth2 otomatis sebelum kedaluwarsa.
-- **Resource FHIR Submissions**: `Encounter`, `Condition`, `Observation`, `Procedure`, `MedicationRequest`, `MedicationDispense`, `AllergyIntolerance`, `Immunization`, `ServiceRequest`, `DiagnosticReport`, `ChargeItem`, `Invoice`, dan `Coverage`.
-
-### 3. Simulator Interaktif & Studio Testing UI
-- Antarmuka web modern (Inertia Vue 3) untuk menguji seluruh 209 endpoint tanpa perlu pasien riil.
-- Mode **Live API** (koneksi langsung ke server dev/prod BPJS) dan Mode **Mock Preview** (simulasi dummy realistis untuk demonstrasi UAT Kantor Cabang BPJS).
-
----
-
-## 🖥️ Antrean Online & Layar Sentuh APM Kiosk
-
-Selain API backend, SIMRS Gateway kini dilengkapi antarmuka frontend siap pakai untuk operasional rumah sakit:
-
-1. **Layar Sentuh Anjungan Pendaftaran Mandiri (`/apm`)**
-   - Check-in mandiri kode booking Mobile JKN via scan barcode atau input kode.
-   - Pendaftaran pasien baru / umum secara mandiri di anjungan sentuh lobby RS.
-2. **Display TV Antrean Poliklinik (`/display/antrean`)**
-   - Layar ruang tunggu TV dengan palet klinis modern (navy & teal, tanpa elemen teks berjalan yang mengganggu).
-   - Dilengkapi pemanggilan suara (Text-to-Speech) nomor antrean otomatis.
-3. **Layar Panggil Dokter & Perawat (`/poli/panggil`)**
-   - Kontrol pemanggilan pasien masuk ruang periksa, tombol lewati, dan panggilan ulang.
-4. **Sinkronisasi Task ID 1-7 Otomatis (`simrs:sync-bpjs`)**
-   - Command CLI untuk sinkronisasi antrean lokal RS ke endpoint `updatewaktu` BPJS Antrol secara berkala via Cron.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/01-portal-publik-hero.png">
+        <img src="docs/screenshots/01-portal-publik-hero.png" alt="Portal Publik Rumah Sakit — Hero & Ringkasan Layanan" />
+      </a>
+      <p align="center"><sub><strong>1. Portal Publik Rumah Sakit (Hero &amp; Akses Cepat)</strong><br/>Foto lobi RS, metrik real-time poliklinik/dokter/bed, serta akses cepat ke APM, Display Antrean, dan Portal Staf.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/02-portal-layanan-rs.png">
+        <img src="docs/screenshots/02-portal-layanan-rs.png" alt="Layanan Kesehatan & Unit Pelayanan Rumah Sakit" />
+      </a>
+      <p align="center"><sub><strong>2. Layanan Kesehatan &amp; Unit Pelayanan RS</strong><br/>Filter kategori layanan interaktif (Rawat Jalan, Rawat Inap &amp; Bedah, Penunjang LIS/RIS, Farmasi, IGD 24 Jam) dan modal detail fasilitas.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/03-portal-jadwal-dokter.png">
+        <img src="docs/screenshots/03-portal-jadwal-dokter.png" alt="Direktori Poliklinik & Jadwal Praktik Dokter" />
+      </a>
+      <p align="center"><sub><strong>3. Poliklinik &amp; Jadwal Praktik Dokter Real-Time</strong><br/>Pencarian dokter/spesialisasi dan filter tab per poliklinik dengan jam praktik serta kuota harian langsung dari database.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/04-portal-ketersediaan-bed.png">
+        <img src="docs/screenshots/04-portal-ketersediaan-bed.png" alt="Ketersediaan Kamar & Tempat Tidur Rawat Inap" />
+      </a>
+      <p align="center"><sub><strong>4. Ketersediaan Kamar Rawat Inap &amp; Penjaminan</strong><br/>Pantauan kapasitas kamar VIP, Kelas I/II, dan ICU secara real-time beserta daftar penjaminan (BPJS JKN, Umum, Asuransi).</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/05-portal-apm-showcase.png">
+        <img src="docs/screenshots/05-portal-apm-showcase.png" alt="Showcase Anjungan Pendaftaran Mandiri (APM) & Antrean" />
+      </a>
+      <p align="center"><sub><strong>5. Anjungan Pendaftaran Mandiri (APM) &amp; Ringkasan Antrean</strong><br/>Simulasi alur Check-In Mobile JKN vs Daftar Mandiri (go-show) dengan ringkasan antrean harian dan animasi karcis thermal.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/06-portal-ekosistem-simrs.png">
+        <img src="docs/screenshots/06-portal-ekosistem-simrs.png" alt="Ekosistem SIMRS Terintegrasi, AI Copilot & Bridging" />
+      </a>
+      <p align="center"><sub><strong>6. Ekosistem SIMRS, AI Copilot &amp; Bridging Nasional</strong><br/>Showcase 4 pilar sistem: Pelayanan Klinis &amp; RME, Keuangan/Casemix/SIRS, AI Copilot UU PDP, serta Bridging BPJS &amp; SATUSEHAT.</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/07-apm-kiosk.png">
+        <img src="docs/screenshots/07-apm-kiosk.png" alt="Layar Sentuh Anjungan Pasien Mandiri (/apm)" />
+      </a>
+      <p align="center"><sub><strong>7. Layar Sentuh Kiosk APM Mandiri (<code>/apm</code>)</strong><br/>Antarmuka lobi layar sentuh untuk check-in kode booking Mobile JKN, pendaftaran pasien baru/BPJS, dan jadwal dokter hari ini.</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/08-simrs-dashboard.png">
+        <img src="docs/screenshots/08-simrs-dashboard.png" alt="Dashboard Operasional Klinis SIMRS (/simrs/dashboard)" />
+      </a>
+      <p align="center"><sub><strong>8. Dashboard Operasional Klinis SIMRS (<code>/simrs/dashboard</code>)</strong><br/>Workspace staf dengan isolasi RBAC, KPI kunjungan, okupansi bed, peringatan stok farmasi FEFO, dan status sinkronisasi eksternal.</sub></p>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## 🏛️ Arsitektur & Kepatuhan PMK 24
+## Modul &amp; Kapabilitas Utama
+
+### 1. Portal Publik &amp; Layanan Front-Office Pasien
+- **Portal Rumah Sakit (`/`)**: Menampilkan informasi layanan IGD 24 jam, unit klinis, jadwal praktik dokter, ketersediaan bed rawat inap real-time, penjaminan yang diterima, serta akses langsung ke layanan mandiri pasien tanpa mengekspos PII pasien atau kredensial staf.
+- **Anjungan Pendaftaran Mandiri (`/apm`)**: Check-in kode booking Mobile JKN dan pendaftaran mandiri pasien langsung (BPJS/Umum/Asuransi) terintegrasi ke VClaim &amp; Antrean Online.
+- **Display TV Antrean Poli (`/display/antrean`) &amp; Panggil Poli (`/poli/panggil`)**: Pemanggilan antrean poliklinik dengan Text-to-Speech Bahasa Indonesia dan pembaruan status real-time.
+
+### 2. Pelayanan Klinis &amp; Rekam Medis Elektronik
+- **Dashboard Operasional (`/simrs/dashboard`)**: Ringkasan kunjungan harian, okupansi kamar rawat inap, antrean resep/tagihan, dan status sinkronisasi.
+- **Registrasi &amp; IGD (`/simrs/registrasi`, `/simrs/igd`)**: Pendaftaran pasien rawat jalan, transfer poliklinik, serta triase gawat darurat zona merah/kuning/hijau.
+- **Rekam Medis Elektronik (`/simrs/rme`)**: Pencatatan SOAP terstruktur, lookup diagnosa ICD-10 &amp; tindakan ICD-9-CM, tanda tangan elektronik (TTE hash SHA-256 / BSrE) dengan penguncian dokumen, addendum resmi, dan peresepan elektronik.
+- **Rawat Inap &amp; Keperawatan (`/simrs/rawat-inap`)**: Admisi bangsal, mutasi tempat tidur, pembersihan bed, tagihan kamar harian otomatis, CPPT dengan verifikasi DPJP, serta e-MAR pemberian obat.
+- **Penunjang LIS/RIS &amp; Farmasi FEFO (`/simrs/penunjang`, `/simrs/farmasi`)**: Order &amp; verifikasi hasil laboratorium/radiologi, manajemen stok multi-gudang berbasis FEFO, penerimaan PO supplier, opname stok, serta skrining alergi dan obat high-alert/LASA.
+- **Bedah Sentral, Kebidanan &amp; Unit Khusus (`/simrs/bedah-kebidanan`, `/simrs/unit-khusus`)**: Penjadwalan operasi IBS + WHO Surgical Safety Checklist, catatan persalinan VK/PONEK, asesmen EWS/ICU, dokumen medis resmi, layanan HD/Rehab Medik/BDRS/PA/Gizi/CSSD, serta pelaporan mutu STARKES.
+
+### 3. Keuangan, Casemix, Tata Kelola &amp; Pelaporan SIRS
+- **Kasir &amp; Billing (`/simrs/kasir`)**: Pengelolaan item tagihan, diskon terkontrol, pembayaran multi-metode, serta void/refund dengan audit trail.
+- **Akuntansi Double-Entry (`/simrs/akuntansi`)**: Bagan akun (COA), penjurnalan otomatis &amp; pembalikan jurnal (*reverse*), serta penutupan periode fiskal.
+- **Casemix INA-CBGs / iDRG (`/simrs/casemix`)**: Grouping klaim kunjungan dan manajemen transisi status klaim.
+- **Laporan SIRS Online (`/simrs/laporan-sirs`)**: Rekapitulasi laporan RL 1–5 dan indikator pelayanan rumah sakit (BOR, ALOS, TOI, BTO).
+- **Master Data, Manajemen Staf &amp; Audit Trail (`/simrs/master-data`, `/simrs/staff`, `/simrs/audit-trail`)**: Pengelolaan poliklinik, dokter (SIP/STR), tarif, ruang/bed, impor master data, kontrol akses staf berbasis peran (RBAC), dan jejak audit sistem.
+
+### 4. AI Clinical &amp; Executive Copilot (UU PDP De-identified Gateway)
+- Gateway AI internal (`/simrs/ai/*` dan `/api/v1/simrs/ai/*`) dengan mekanisme de-identifikasi data pribadi pasien sebelum pemrosesan model (*deterministic*, Ollama lokal, Gemini, atau OpenAI):
+  - **Clinical**: `soap-draft`, `discharge-resume`, `casemix-audit`, `cdss-safety`, `triage-ews`, beserta pencatatan keputusan klinisi (`decision`).
+  - **Operations &amp; Management**: `forecast-operations` dan `executive-copilot`.
+
+### 5. Bridging BPJS Kesehatan &amp; Kemenkes SATUSEHAT FHIR R4
+- **BPJS Kesehatan**:
+  - **VClaim v2/v3**: Peserta, penerbitan/update/checkout/pengajuan/approval SEP, rujukan FKTP &amp; antar-RS, Surat Kontrol (Sukon), SPRI, monitoring kunjungan/klaim, referensi poli/diagnosa/faskes/DPJP/wilayah/prosedur.
+  - **Antrean Online (Antrol) &amp; Aplicares**: Sinkronisasi jadwal dokter, Task ID 1–7 otomatis via scheduler, dan pembaruan kapasitas tempat tidur.
+  - **E-Rekam Medis BPJS &amp; Simulator**: Generator &amp; preview bundle rekam medis BPJS, Web Studio Tester (209 item katalog), auto-mock mode (`X-Mock-Mode: true`), serta **Koleksi Postman** siap unduh (`/downloads/postman-collection`).
+- **Kemenkes SATUSEHAT FHIR R4**:
+  - Manajemen token OAuth2 otomatis &amp; sinkronisasi resource `Patient`, `Practitioner`, `Organization`, `Location`, `Encounter`, `Condition`, `Observation`, `Procedure`, `ServiceRequest`, `DiagnosticReport`, `AllergyIntolerance`, `MedicationRequest`, `MedicationDispense`, `Immunization`, `Coverage`, `Account`, `ChargeItem`, `Invoice`, `Claim`, dan `Composition` beserta log rekonsiliasi.
+
+---
+
+## Keamanan &amp; Kepatuhan Regulasi
+
+- **Perlindungan Data Pribadi (UU PDP)**: Enkripsi kolom PHI sensitif pasien (NIK, nomor BPJS, nomor telepon, alamat, kontak darurat) serta de-identifikasi otomatis pada gerbang AI.
+- **Standar RME PMK 24/2022**: Penguncian catatan klinis dengan tanda tangan hash SHA-256 (serta dukungan provider TTE tersertifikasi BSrE) dan addendum terkendali.
+- **Kontrol Akses &amp; Separation-of-Duties**: Isolasi route dan aksi menggunakan Spatie Laravel Permission (`role` &amp; `permission` middleware) sehingga tiap peran staf hanya mengakses unit kerjanya.
+- **Hardening Web &amp; API**: Middleware header keamanan (`Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `HSTS` pada HTTPS), pembatasan laju request (*rate limiting*) per endpoint sensitif, idle session timeout 30 menit, serta audit trail permanen.
+
+---
+
+## Arsitektur Sistem
 
 ```text
-[ Komputer Klien / EMR RS ]
-             │  (JSON Biasa / Intranet Lokal)
-             ▼
-┌────────────────────────────────────────────────────────┐
-│     SIMRS GATEWAY (Server On-Premise Rumah Sakit)      │
-│  - Laravel 12 + SQLite/MySQL                           │
-│  - Mesin Otomatis HMAC-SHA256, AES-256, LZ-String      │
-│  - Simulator & Web UI Studio Testing                   │
-└────────────────────────────────────────────────────────┘
-             │  (HTTPS Terenkripsi Keluar)
-             ├───► [ Server BPJS Kesehatan (VClaim / Antrol) ]
-             └───► [ Server Kemenkes RI (SATUSEHAT FHIR) ]
++-----------------------------------------------------------------------+
+|                       FRONT-OFFICE & PASIEN                           |
+|   Portal Publik (/)  •  Kiosk APM (/apm)  •  Display TV (/display)    |
++-----------------------------------+-----------------------------------+
+                                    |
+                                    v
++-----------------------------------------------------------------------+
+|              CORE SIMRS (Laravel 12 + Inertia.js + Vue 3)             |
+|  Admisi & IGD  •  RME (TTE)  •  Ranap/CPPT/e-MAR  •  Lab/Rad LIS/RIS  |
+|  Farmasi FEFO  •  IBS & VK   •  Kasir & Akuntansi •  Casemix & SIRS   |
+|               [ Enkripsi PHI • RBAC • Audit Trail ]                   |
++-------------------+-------------------------------+-------------------+
+                    |                               |
+                    v                               v
++-----------------------------------+   +-------------------------------+
+|  BRIDGING GATEWAY & SIMULATOR     |   |  AI COPILOT GATEWAY (UU PDP)  |
+|  HMAC-SHA256 / AES-256 / LZString |   |  De-identified Clinical &     |
+|  OAuth2 SATUSEHAT • 209 Simulator |   |  Executive Assistant          |
++---------+----------------+--------+   +-------------------------------+
+          |                |
+          v                v
+  [ BPJS Kesehatan ]  [ Kemenkes SATUSEHAT ]
 ```
-
-> **Catatan Kepatuhan**: SIMRS Gateway diinstal di server lokal rumah sakit Anda. Data pasien tidak pernah disimpan atau transit di server pihak ketiga, menjamin kepatuhan penuh terhadap **UU Perlindungan Data Pribadi (UU PDP)** dan **PMK 24 Tahun 2022**.
 
 ---
 
-## 🚀 Instalasi Cepat
+## Instalasi &amp; Menjalankan Lokal
 
 ### Prasyarat
-- PHP 8.2 atau lebih tinggi (ekstensi `curl`, `openssl`, `mbstring`, `pdo_sqlite` / `pdo_mysql`)
-- Composer
-- Node.js & NPM
+- **PHP** 8.2+ (ekstensi `curl`, `openssl`, `mbstring`, `gd`, `pdo_sqlite` / `pdo_mysql`)
+- **Composer** 2.x
+- **Node.js** 20+ &amp; **NPM**
 
 ### Langkah Instalasi
+
 ```bash
 # 1. Clone repositori
-git clone https://github.com/ahmadfauzirahman99/simrs-api.git
-cd simrs-api
+git clone https://github.com/eka0789/haura_medical.git
+cd haura_medical
 
-# 2. Checkout branch terkini
-git checkout feat/client-portal-dan-deploy
-
-# 3. Install dependency backend & frontend
+# 2. Install dependensi backend & frontend
 composer install
 npm install
 
-# 4. Siapkan file konfigurasi
+# 3. Siapkan konfigurasi environment
 cp .env.example .env
 php artisan key:generate
 
-# 5. Jalankan migrasi database
+# 4. Jalankan migrasi & seeder master data rumah sakit
 php artisan migrate --seed
 
-# 6. Kompilasi aset & jalankan server
+# 5. Kompilasi aset frontend
 npm run build
+
+# 6. Jalankan server aplikasi
 php artisan serve
 ```
 
-Akses aplikasi di peramban:
-- **Landing Page**: `http://127.0.0.1:8000/`
-- **Dashboard Studio Tester**: `http://127.0.0.1:8000/login`
-- **Display TV Antrean**: `http://127.0.0.1:8000/display/antrean`
-- **Kiosk APM Mandiri**: `http://127.0.0.1:8000/apm`
-- **Layar Panggil Poli**: `http://127.0.0.1:8000/poli/panggil`
+Untuk lingkungan produksi atau simulasi antrean/sinkronisasi latar belakang, jalankan juga worker dan scheduler:
+
+```bash
+php artisan queue:work --tries=3 --timeout=90
+php artisan schedule:work
+```
+
+### Tautan Akses Lokal
+| Halaman | URL |
+|---|---|
+| Portal Layanan Publik RS | `http://127.0.0.1:8000/` |
+| Anjungan Pendaftaran Mandiri (APM) | `http://127.0.0.1:8000/apm` |
+| Display TV Antrean Poliklinik | `http://127.0.0.1:8000/display/antrean` |
+| Portal Login Staf &amp; Klien | `http://127.0.0.1:8000/login` |
+| Dashboard Operasional SIMRS | `http://127.0.0.1:8000/simrs/dashboard` |
 
 ---
 
-## ⚙️ Konfigurasi Kredensial (.env)
+## Konfigurasi Environment
 
-```env
-# Kredensial BPJS Kesehatan (VClaim & Antrol)
-BPJS_V3_API_VER=3
-BPJS_V3_BASE_URL=https://apijkn-dev.bpjs-kesehatan.go.id/vclaim-rest
-BPJS_V3_CONS_ID=your_cons_id
-BPJS_V3_SECRET_KEY=your_secret_key
-BPJS_V3_USER_KEY=your_user_key
+Lihat templat lengkap di [`.env.example`](.env.example). Variabel utama meliputi:
 
-# Kredensial SATUSEHAT Kemenkes RI
-SATUSEHAT_ENV=DEV
-SATUSEHAT_AUTH_DEV=https://api-satusehat-dev.dto.kemkes.go.id/oauth2/v1
-SATUSEHAT_FHIR_DEV=https://api-satusehat-dev.dto.kemkes.go.id/fhir-r4/v1
-SATUSEHAT_CLIENTID_DEV=your_client_id
-SATUSEHAT_CLIENTSECRET_DEV=your_client_secret
-SATUSEHAT_ORGID_DEV=your_organization_id
+- **Aplikasi &amp; Keamanan**: `APP_NAME`, `APP_URL`, `SESSION_LIFETIME=30`, `CORS_ALLOWED_ORIGINS`, `KIOSK_TOKEN`, `SANCTUM_TOKEN_EXPIRATION`.
+- **BPJS Kesehatan**: `BPJS_V3_BASE_URL`, `BPJS_V3_CONS_ID`, `BPJS_V3_SECRET_KEY`, `BPJS_V3_USER_KEY`, `BPJS_VERIFY_SSL=true`.
+- **Kemenkes SATUSEHAT**: `SATUSEHAT_ENV`, `SATUSEHAT_AUTH_DEV`, `SATUSEHAT_FHIR_DEV`, `SATUSEHAT_CLIENTID_DEV`, `SATUSEHAT_CLIENTSECRET_DEV`, `SATUSEHAT_ORGID_DEV`, `SATUSEHAT_VERIFY_SSL=true`.
+- **TTE &amp; AI Copilot**: `TTE_PROVIDER` (`local_pki` / BSrE), `AI_ENABLED`, `AI_PROVIDER` (`deterministic` / `ollama` / `gemini` / `openai`), `AI_REQUIRE_DEIDENTIFICATION=true`.
+
+---
+
+## Pengujian Otomatis
+
+```bash
+# Jalankan seluruh test suite backend (Feature & Unit)
+php artisan test
+
+# Jalankan build produksi frontend
+npm run build
 ```
 
 ---
 
-## ☕ Dukung Proyek (Saweria)
+## Lisensi
 
-Proyek ini dikembangkan secara independen dan dibagikan **100% Bebas & Terbuka** untuk memajukan digitalisasi layanan kesehatan di Indonesia.
-
-Jika SIMRS Gateway menghemat waktu riset atau mempermudah integrasi bridging di rumah sakit Anda, Anda dapat memberikan dukungan sukarela untuk biaya server demo publik dan riset pembaruan API melalui:
-
-<p align="center">
-  <a href="https://saweria.co/fauzirahman05">
-    <img src="https://img.shields.io/badge/Saweria-Traktir%20Kopi%20Pengembang-FF813F?style=for-the-badge&logo=kofi&logoColor=white" alt="Traktir Kopi di Saweria" />
-  </a>
-  <br>
-  👉 <strong><a href="https://saweria.co/fauzirahman05">saweria.co/fauzirahman05</a></strong><br>
-  <em>(Mendukung QRIS, GoPay, OVO, DANA, ShopeePay, dan Transfer Bank)</em>
-</p>
-
----
-
-## 👨‍💻 Author & Jasa Konsultasi RS
-
-**Ahmad Fauzi Rahman**  
-*SIMRS & Healthcare Systems Developer*  
-Telegram: [@FauziRahman95](https://t.me/FauziRahman95)
-
-Bagi fasilitas kesehatan atau vendor SIMRS yang memerlukan asistensi profesional:
-- 🛠️ **Instalasi & Deployment On-Premise** di server intranet RS.
-- 🔄 **Kustomisasi Bridging** ke database SIMRS lama (SQL Server, MySQL, Postgres, dsb).
-- 📋 **Pendampingan Teknis UAT** langsung bersama tim IT Kantor Cabang BPJS Kesehatan.
-
-Silakan menghubungi via tautan Telegram di atas.
-
----
-
-## 📄 Lisensi
-
-Didistribusikan di bawah lisensi terbuka [MIT License](LICENSE). Bebas digunakan, dimodifikasi, dan didistribusikan untuk fasilitas kesehatan di seluruh Indonesia.
-
-
----
-
-## Pembaruan Operasional Core SIMRS & Hardening Keamanan
-
-Aplikasi mencakup modul Core SIMRS end-to-end dengan role-based access control (`/simrs/dashboard`, `/simrs/master-data`, `/simrs/registrasi`, `/simrs/rme`, `/simrs/rawat-inap`, `/simrs/igd`, `/simrs/farmasi`, `/simrs/kasir`, `/simrs/akuntansi`, `/simrs/audit-trail`) serta integrasi BPJS VClaim, Antrean Online, E-Rekam Medis, dan SATUSEHAT FHIR R4 (`Patient`, `Practitioner`, `Organization`, `Location`, `Encounter`, `Condition`, `Observation`, `Procedure`, `ServiceRequest`, `DiagnosticReport`, `AllergyIntolerance`, `MedicationRequest`, `MedicationDispense`, `Immunization`, `Coverage`, `Account`, `ChargeItem`, `Invoice`, `Claim`, `Composition`, dan rekonsiliasi `/api/v1/satu-sehat/sync-logs`).
-
-### Konfigurasi Keamanan Tambahan (`.env`)
-- `CORS_ALLOWED_ORIGINS`: origin terpercaya yang diizinkan mengakses gateway.
-- `KIOSK_TOKEN`: token HMAC internal mesin Kiosk APM (`X-KIOSK-TOKEN`).
-- `SANCTUM_TOKEN_EXPIRATION`: masa berlaku token Sanctum dalam menit (default `43200` / 30 hari).
-- `BPJS_VERIFY_SSL=true` & `SATUSEHAT_VERIFY_SSL=true`: verifikasi sertifikat TLS wajib aktif di production.
-
-### Worker & Scheduler Produksi
-- Queue Worker: `php artisan queue:work --tries=3 --timeout=90`
-- Scheduler (`simrs:sync-antrol` setiap menit): `php artisan schedule:work`
+Proyek ini didistribusikan di bawah lisensi terbuka [MIT License](LICENSE).
