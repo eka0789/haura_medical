@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Web;
 
+use App\Models\Antrean;
+use App\Models\Simrs\Patient;
 use App\Models\SiteSetting;
+use Database\Seeders\SimrsMasterSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class LandingPageTest extends TestCase
@@ -88,5 +92,87 @@ class LandingPageTest extends TestCase
         $this->assertStringNotContainsString('name="description"', $landing);
         $this->assertStringNotContainsString('property="og:', $landing);
         $this->assertStringContainsString('"price": "525000"', $html);
+    }
+
+    public function test_landing_page_provides_real_hospital_portal_data_without_leaking_pii_or_credentials(): void
+    {
+        $this->seed(SimrsMasterSeeder::class);
+
+        Patient::create([
+            'medical_record_no' => 'RM-990011',
+            'nik' => '3201010101900001',
+            'nik_hash' => hash('sha256', '3201010101900001'),
+            'name' => 'Rahasia Pasien Uji',
+            'birth_date' => '1990-01-01',
+            'gender' => 'L',
+        ]);
+
+        Antrean::create([
+            'kode_booking' => 'BK-PORTAL-01',
+            'jenispasien' => 'JKN',
+            'nik' => '3201010101900001',
+            'nama_pasien' => 'Rahasia Pasien Uji',
+            'kodepoli' => 'INT',
+            'namapoli' => 'Poliklinik Penyakit Dalam',
+            'kodedokter' => '101',
+            'namadokter' => 'dr. Budi Santoso, Sp.PD',
+            'tanggalperiksa' => now()->toDateString(),
+            'nomorantrean' => 'INT-001',
+            'status' => 'Check-In',
+        ]);
+
+        $response = $this->get('/');
+
+        $response->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Landing')
+                ->has('portal.polikliniks', 7)
+                ->has('portal.doctors', 6)
+                ->has('portal.bed_classes', 4)
+                ->where('portal.bed_summary.total', 8)
+                ->where('portal.bed_summary.available', 8)
+                ->has('portal.insurers', 3)
+                ->where('portal.queue_summary.today_total', 1)
+                ->where('portal.queue_summary.today_waiting', 1)
+                ->where('portal.stats.polikliniks_count', 7)
+                ->where('portal.stats.doctors_count', 6)
+            );
+
+        $content = $response->getContent();
+        $this->assertStringNotContainsString('sip_number', $content);
+        $this->assertStringNotContainsString('str_number', $content);
+        $this->assertStringNotContainsString('service_fee_pct', $content);
+        $this->assertStringNotContainsString('3201010101900001', $content);
+        $this->assertStringNotContainsString('Rahasia Pasien Uji', $content);
+    }
+
+    public function test_landing_page_renders_cleanly_with_empty_hospital_master_tables(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Landing')
+                ->where('portal.polikliniks', [])
+                ->where('portal.doctors', [])
+                ->where('portal.bed_classes', [])
+                ->where('portal.bed_summary.total', 0)
+                ->where('portal.insurers', [])
+                ->where('portal.queue_summary.today_total', 0)
+            );
+    }
+
+    public function test_portal_supporting_images_exist_locally(): void
+    {
+        foreach ([
+            'images/portal/hero-hospital.png',
+            'images/portal/service-clinical.png',
+            'images/portal/service-diagnostics.png',
+            'images/portal/service-inpatient.png',
+        ] as $relativePath) {
+            $fullPath = public_path($relativePath);
+            $this->assertFileExists($fullPath);
+            $this->assertGreaterThan(0, filesize($fullPath), $relativePath);
+        }
     }
 }

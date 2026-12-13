@@ -205,7 +205,7 @@ return new class extends Migration
     {
         try {
             return Crypt::decryptString($value);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return null;
         }
     }

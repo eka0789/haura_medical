@@ -27,6 +27,21 @@ class Patient extends Model
         'emergency_contact_phone',
         'satusehat_patient_id',
         'is_unidentified',
+        'birth_place',
+        'religion',
+        'marital_status',
+        'education',
+        'occupation',
+        'mother_name',
+        'nationality',
+        'province_code',
+        'regency_code',
+        'district_code',
+        'village_code',
+        'language_preference',
+        'general_consent_signed',
+        'general_consent_at',
+        'satusehat_allergy_ids',
     ];
 
     protected $hidden = [
@@ -44,7 +59,10 @@ class Patient extends Model
             'emergency_contact_phone' => 'encrypted',
             'birth_date' => 'date',
             'allergies' => 'array',
+            'satusehat_allergy_ids' => 'array',
             'is_unidentified' => 'boolean',
+            'general_consent_signed' => 'boolean',
+            'general_consent_at' => 'datetime',
         ];
     }
 

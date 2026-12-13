@@ -11,6 +11,7 @@ use App\Models\Simrs\Visit;
 use App\Services\Simrs\MedicalRecordService;
 use App\Services\Simrs\PharmacyService;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -40,14 +41,66 @@ class RmeController extends Controller
             ])->find($selectedVisitId)
             : $visits->first();
 
+        $icd10 = IcdCode::where('system', 'ICD-10')->where('is_active', true)->orderBy('code')->limit(50)->get(['code', 'description', 'description_id']);
+        $selectedCode = $activeVisit?->medicalRecord?->primary_icd10;
+        if ($selectedCode && ! $icd10->contains('code', $selectedCode)) {
+            $extra = IcdCode::where('system', 'ICD-10')->where('code', $selectedCode)->first(['code', 'description', 'description_id']);
+            if ($extra) {
+                $icd10->prepend($extra);
+            }
+        }
+
         return Inertia::render('Simrs/Rme', [
             'visits' => $visits,
             'activeVisit' => $activeVisit,
-            'icd10List' => IcdCode::where('system', 'ICD-10')->orderBy('code')->get(['code', 'description', 'description_id']),
-            'icd9List' => IcdCode::where('system', 'ICD-9-CM')->orderBy('code')->get(['code', 'description', 'description_id']),
+            'icd10List' => $icd10,
+            'icd9List' => IcdCode::where('system', 'ICD-9-CM')->where('is_active', true)->orderBy('code')->limit(50)->get(['code', 'description', 'description_id']),
             'tariffs' => Tariff::whereIn('category', ['ACTION', 'LAB', 'RADIOLOGY'])->where('is_active', true)->orderBy('name')->get(['code', 'name', 'price']),
-            'medicines' => Medicine::where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'unit', 'sell_price', 'allergen_tags']),
+            'medicines' => Medicine::where('is_active', true)
+                ->withSum('batches', 'stock_qty')
+                ->orderBy('name')
+                ->limit(50)
+                ->get(['id', 'code', 'name', 'unit', 'sell_price', 'allergen_tags', 'is_high_alert', 'is_lasa', 'is_narcotic']),
         ]);
+    }
+
+    public function lookupIcd(Request $request): JsonResponse
+    {
+        $system = $request->query('system') === 'ICD-9-CM' ? 'ICD-9-CM' : 'ICD-10';
+        $q = trim((string) $request->query('q', ''));
+
+        $items = IcdCode::query()
+            ->where('system', $system)
+            ->where('is_active', true)
+            ->when($q !== '', fn ($qr) => $qr->where(function ($sub) use ($q) {
+                $sub->where('code', 'like', "%{$q}%")
+                    ->orWhere('description', 'like', "%{$q}%")
+                    ->orWhere('description_id', 'like', "%{$q}%");
+            }))
+            ->orderBy('code')
+            ->limit(25)
+            ->get(['code', 'description', 'description_id']);
+
+        return response()->json(['items' => $items]);
+    }
+
+    public function lookupMedicines(Request $request): JsonResponse
+    {
+        $q = trim((string) $request->query('q', ''));
+
+        $items = Medicine::query()
+            ->where('is_active', true)
+            ->withSum('batches', 'stock_qty')
+            ->when($q !== '', fn ($qr) => $qr->where(function ($sub) use ($q) {
+                $sub->where('code', 'like', "%{$q}%")
+                    ->orWhere('name', 'like', "%{$q}%")
+                    ->orWhere('kfa_code', 'like', "%{$q}%");
+            }))
+            ->orderBy('name')
+            ->limit(25)
+            ->get(['id', 'code', 'kfa_code', 'name', 'unit', 'sell_price', 'allergen_tags', 'is_high_alert', 'is_lasa', 'is_narcotic']);
+
+        return response()->json(['items' => $items]);
     }
 
     public function saveSoap(Request $request, Visit $visit, MedicalRecordService $service): RedirectResponse

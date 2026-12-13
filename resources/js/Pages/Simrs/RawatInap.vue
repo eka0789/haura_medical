@@ -85,6 +85,10 @@ const verifyCppt = (noteId) => {
     router.post(`/simrs/rawat-inap/cppt/${noteId}/verify`, {}, { preserveScroll: true });
 };
 
+const markBedClean = (bedId) => {
+    router.post(`/simrs/rawat-inap/beds/${bedId}/mark-clean`, {}, { preserveScroll: true });
+};
+
 const handleEsc = (e) => {
     if (e.key === 'Escape') {
         transferTarget.value = null;
@@ -143,14 +147,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                             <span class="rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1 text-[11px]">{{ r.care_class }}</span>
                         </div>
                         <div class="flex flex-wrap gap-2">
-                            <span
+                            <div
                                 v-for="b in r.beds"
                                 :key="b.id"
-                                class="rounded-lg border px-2.5 py-1.5 text-[11px] font-mono font-bold"
-                                :class="b.status === 'AVAILABLE' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'"
+                                class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-mono font-bold"
+                                :class="b.status === 'AVAILABLE' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : (b.status === 'CLEANING' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-rose-200 bg-rose-50 text-rose-800')"
                             >
-                                {{ b.code }}: {{ b.status }}
-                            </span>
+                                <span>{{ b.code }}: {{ b.status }}</span>
+                                <button
+                                    v-if="b.status === 'CLEANING' && can('simrs.rawat-inap.manage')"
+                                    type="button"
+                                    @click="markBedClean(b.id)"
+                                    class="ml-1 rounded bg-amber-700 px-1.5 py-0.5 text-[10px] font-sans text-white hover:bg-amber-800"
+                                >
+                                    Tandai Bersih
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>

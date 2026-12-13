@@ -97,4 +97,34 @@ class Visit extends Model
     {
         return $this->hasOne(Invoice::class);
     }
+
+    public function clinicalAssessments(): HasMany
+    {
+        return $this->hasMany(ClinicalAssessment::class);
+    }
+
+    public function medicalDocuments(): HasMany
+    {
+        return $this->hasMany(MedicalDocument::class);
+    }
+
+    public function surgeries(): HasMany
+    {
+        return $this->hasMany(Surgery::class);
+    }
+
+    public function maternityDeliveries(): HasMany
+    {
+        return $this->hasMany(MaternityDelivery::class);
+    }
+
+    public function casemixClaim(): HasOne
+    {
+        return $this->hasOne(CasemixClaim::class);
+    }
+
+    public function specialtyUnitRecords(): HasMany
+    {
+        return $this->hasMany(SpecialtyUnitRecord::class);
+    }
 }

@@ -5,6 +5,7 @@ import EmptyState from '@/Components/Simrs/EmptyState.vue';
 import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
 import ToastBanner from '@/Components/Simrs/ToastBanner.vue';
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref, watch } from 'vue';
 
 const props = defineProps({
@@ -92,6 +93,77 @@ const triggerSatuSehatSync = () => {
         preserveScroll: true,
         onFinish: () => { syncingSatuSehat.value = false; },
     });
+};
+
+// Async ICD-10 & Medicine Search (Scalable for 70k+ ICD codes)
+const icdQuery = ref('');
+const icdOptions = ref(props.icd10List || []);
+const searchIcd = async () => {
+    const res = await axios.get('/simrs/lookup/icd', { params: { system: 'ICD-10', q: icdQuery.value } });
+    icdOptions.value = res.data?.items || [];
+};
+
+const medQuery = ref('');
+const medicineOptions = ref(props.medicines || []);
+const searchMedicines = async () => {
+    const res = await axios.get('/simrs/lookup/medicines', { params: { q: medQuery.value } });
+    medicineOptions.value = res.data?.items || [];
+};
+
+// AI Clinical Assistant (SOAP Scribe, Discharge Resume, CDSS Safety Check)
+const showAiPanel = ref(true);
+const aiNotes = ref('');
+const aiBusy = ref(false);
+const aiError = ref('');
+const aiResume = ref(null);
+const aiCdss = ref(null);
+
+const runAiSoapDraft = async () => {
+    if (!props.activeVisit || !aiNotes.value.trim()) return;
+    aiBusy.value = true;
+    aiError.value = '';
+    try {
+        const res = await axios.post(`/simrs/ai/visits/${props.activeVisit.id}/soap-draft`, { notes: aiNotes.value });
+        const d = res.data?.data || {};
+        if (d.subjective) soapForm.subjective = d.subjective;
+        if (d.objective) soapForm.objective = d.objective;
+        if (d.assessment) soapForm.assessment = d.assessment;
+        if (d.plan) soapForm.plan = d.plan;
+    } catch (err) {
+        aiError.value = err.response?.data?.message || 'Gagal membuat draf SOAP AI.';
+    } finally {
+        aiBusy.value = false;
+    }
+};
+
+const runAiResume = async () => {
+    if (!props.activeVisit) return;
+    aiBusy.value = true;
+    aiError.value = '';
+    try {
+        const res = await axios.post(`/simrs/ai/visits/${props.activeVisit.id}/discharge-resume`);
+        aiResume.value = res.data;
+    } catch (err) {
+        aiError.value = err.response?.data?.message || 'Gagal menyusun Resume Medis AI.';
+    } finally {
+        aiBusy.value = false;
+    }
+};
+
+const runAiCdss = async () => {
+    if (!props.activeVisit) return;
+    const ids = rxForm.items.map((i) => Number(i.medicine_id)).filter(Boolean);
+    if (!ids.length) return;
+    aiBusy.value = true;
+    aiError.value = '';
+    try {
+        const res = await axios.post(`/simrs/ai/visits/${props.activeVisit.id}/cdss-safety`, { medicine_ids: ids });
+        aiCdss.value = res.data;
+    } catch (err) {
+        aiError.value = err.response?.data?.message || 'Gagal menjalankan CDSS Safety Check.';
+    } finally {
+        aiBusy.value = false;
+    }
 };
 </script>
 
@@ -202,6 +274,41 @@ const triggerSatuSehatSync = () => {
                             </div>
                         </div>
 
+                        <!-- AI Clinical Assistant (UU PDP De-identified) -->
+                        <div v-if="can('simrs.ai.clinical')" class="hospital-card p-5 space-y-3 border-teal-200 print:hidden">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="rounded-md bg-teal-700 px-2 py-0.5 text-[10px] font-bold text-white">AI ASSISTANT</span>
+                                    <h3 class="text-xs font-bold text-slate-900">AI Clinical Scribe, Auto-Resume Medis &amp; CDSS (De-identified UU PDP)</h3>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button type="button" :disabled="aiBusy" @click="runAiResume" class="rounded-lg border border-slate-300 bg-white px-3 py-1 text-[11px] font-bold text-slate-800 hover:bg-slate-50">
+                                        Auto-Resume Pulang
+                                    </button>
+                                    <button type="button" @click="showAiPanel = !showAiPanel" class="text-[11px] font-bold text-teal-700 hover:underline">
+                                        {{ showAiPanel ? 'Sembunyikan' : 'Tampilkan' }}
+                                    </button>
+                                </div>
+                            </div>
+                            <div v-if="showAiPanel" class="space-y-2.5 text-xs">
+                                <div class="flex flex-col sm:flex-row gap-2">
+                                    <input v-model="aiNotes" type="text" placeholder="Ketik catatan singkat dokter (mis: Demam batuk 3 hari, TD 120/80, rencana PCT)..." class="hospital-input flex-1" />
+                                    <button type="button" :disabled="aiBusy || isLocked" @click="runAiSoapDraft" class="hospital-btn-primary px-4 py-2">
+                                        {{ aiBusy ? 'Memproses...' : 'Susun Draf SOAP AI' }}
+                                    </button>
+                                </div>
+                                <div v-if="aiError" class="text-rose-700 font-semibold">{{ aiError }}</div>
+                                <div v-if="aiResume" class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1 text-[11px]">
+                                    <div class="font-bold text-slate-900">Draf Resume Medis Pulang:</div>
+                                    <div><strong>Masuk:</strong> {{ aiResume.data.ringkasan_masuk }}</div>
+                                    <div><strong>Diagnosis:</strong> {{ aiResume.data.diagnosis_akhir }}</div>
+                                    <div><strong>Terapi:</strong> {{ aiResume.data.terapi_pulang }}</div>
+                                    <div><strong>Kontrol:</strong> {{ aiResume.data.instruksi_kontrol }}</div>
+                                    <div class="text-[10px] text-slate-500">{{ aiResume.disclaimer }}</div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Form SOAP & Tanda Vital -->
                         <form @submit.prevent="soapForm.post(`/simrs/rme/visit/${activeVisit.id}/soap`)" class="hospital-card p-6 space-y-5">
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -259,10 +366,14 @@ const triggerSatuSehatSync = () => {
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                                <div class="space-y-1">
+                                <div class="space-y-1.5">
                                     <label class="block font-semibold text-slate-700">Diagnosis Utama (ICD-10)</label>
+                                    <div v-if="!isLocked" class="flex gap-1.5">
+                                        <input v-model="icdQuery" type="text" placeholder="Cari kode/nama ICD-10..." class="hospital-input py-1.5 text-[11px]" @keyup.enter.prevent="searchIcd" />
+                                        <button type="button" @click="searchIcd" class="rounded-lg border border-slate-300 px-2.5 text-[11px] font-bold hover:bg-slate-50">Cari</button>
+                                    </div>
                                     <select v-model="soapForm.primary_icd10" :disabled="isLocked" class="hospital-input">
-                                        <option v-for="icd in icd10List" :key="icd.code" :value="icd.code">{{ icd.code }} - {{ icd.description_id || icd.description }}</option>
+                                        <option v-for="icd in icdOptions" :key="icd.code" :value="icd.code">{{ icd.code }} - {{ icd.description_id || icd.description }}</option>
                                     </select>
                                 </div>
                                 <div class="flex items-end">
@@ -346,16 +457,32 @@ const triggerSatuSehatSync = () => {
                             @submit.prevent="rxForm.post(`/simrs/rme/visit/${activeVisit.id}/prescription`, { onSuccess: () => rxForm.reset('allergy_override_reason') })"
                             class="hospital-card p-6 space-y-4 print:hidden"
                         >
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                                <h3 class="text-sm font-bold text-slate-900">E-Resep Elektronik (Cek Alergi Otomatis)</h3>
-                                <button type="button" @click="rxForm.items.push({ medicine_id: medicines[0]?.id || '', qty: 5, dosage: '3x1 sesudah makan' })" class="text-xs font-bold text-teal-700 hover:underline">
-                                    + Tambah Baris Obat
-                                </button>
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                                <h3 class="text-sm font-bold text-slate-900">E-Resep Elektronik (Cek Alergi &amp; CDSS Otomatis)</h3>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input v-model="medQuery" type="text" placeholder="Cari obat/KFA..." class="hospital-input py-1 text-[11px] w-40" @keyup.enter.prevent="searchMedicines" />
+                                    <button type="button" @click="searchMedicines" class="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-bold hover:bg-slate-50">Cari Obat</button>
+                                    <button v-if="can('simrs.ai.clinical')" type="button" :disabled="aiBusy" @click="runAiCdss" class="rounded-lg bg-slate-900 px-3 py-1 text-[11px] font-bold text-white hover:bg-slate-800">
+                                        AI Cek Interaksi (CDSS)
+                                    </button>
+                                    <button type="button" @click="rxForm.items.push({ medicine_id: medicineOptions[0]?.id || '', qty: 5, dosage: '3x1 sesudah makan' })" class="text-xs font-bold text-teal-700 hover:underline">
+                                        + Tambah Baris Obat
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div v-if="aiCdss" class="rounded-xl border p-3.5 text-xs space-y-1.5" :class="aiCdss.data.safe_to_prescribe ? 'border-emerald-200 bg-emerald-50/60' : 'border-rose-300 bg-rose-50'">
+                                <div class="font-bold">AI CDSS Drug Safety — Status: {{ aiCdss.data.highest_severity }}</div>
+                                <div v-if="!(aiCdss.data.alerts || []).length" class="text-emerald-800">Tidak ditemukan interaksi obat mayor atau konflik alergi silang.</div>
+                                <div v-for="(al, idx) in aiCdss.data.alerts || []" :key="idx" class="text-[11px]">
+                                    <strong class="font-mono">[{{ al.severity }}]</strong> {{ al.message }} <span class="text-slate-600">({{ al.recommendation }})</span>
+                                </div>
+                                <div class="text-[10px] text-slate-500">{{ aiCdss.disclaimer }}</div>
                             </div>
 
                             <div v-for="(item, idx) in rxForm.items" :key="idx" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center text-xs">
                                 <select v-model="item.medicine_id" class="sm:col-span-5 hospital-input">
-                                    <option v-for="m in medicines" :key="m.id" :value="m.id">{{ m.name }} (Rp {{ Number(m.sell_price).toLocaleString('id-ID') }})</option>
+                                    <option v-for="m in medicineOptions" :key="m.id" :value="m.id">{{ m.name }} (Rp {{ Number(m.sell_price).toLocaleString('id-ID') }})</option>
                                 </select>
                                 <input v-model="item.qty" type="number" min="1" class="sm:col-span-2 hospital-input font-mono" />
                                 <input v-model="item.dosage" type="text" placeholder="Aturan pakai" class="sm:col-span-4 hospital-input" />

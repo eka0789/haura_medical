@@ -71,6 +71,17 @@ class RolePermissionSeeder extends Seeder
             'simrs.master.import',
             'simrs.bridging.sync',
             'simrs.audit.view',
+            'simrs.bedah.view',
+            'simrs.bedah.manage',
+            'simrs.casemix.view',
+            'simrs.casemix.manage',
+            'simrs.unit-khusus.view',
+            'simrs.unit-khusus.manage',
+            'simrs.mutu.view',
+            'simrs.mutu.manage',
+            'simrs.sirs.view',
+            'simrs.ai.clinical',
+            'simrs.ai.management',
         ];
 
         foreach ($permissions as $permission) {
@@ -112,6 +123,14 @@ class RolePermissionSeeder extends Seeder
             'simrs.igd.view',
             'simrs.igd.manage',
             'simrs.bridging.sync',
+            'simrs.bedah.view',
+            'simrs.bedah.manage',
+            'simrs.casemix.view',
+            'simrs.unit-khusus.view',
+            'simrs.unit-khusus.manage',
+            'simrs.mutu.view',
+            'simrs.mutu.manage',
+            'simrs.ai.clinical',
             'antrean-rs.view',
             'antrean-rs.edit',
         ]);
@@ -130,6 +149,13 @@ class RolePermissionSeeder extends Seeder
             'simrs.emar.write',
             'simrs.igd.view',
             'simrs.igd.manage',
+            'simrs.bedah.view',
+            'simrs.bedah.manage',
+            'simrs.unit-khusus.view',
+            'simrs.unit-khusus.manage',
+            'simrs.mutu.view',
+            'simrs.mutu.manage',
+            'simrs.ai.clinical',
             'antrean-rs.view',
             'antrean-rs.edit',
         ]);
@@ -144,6 +170,10 @@ class RolePermissionSeeder extends Seeder
             'antrean-rs.edit',
             'simrs.registrasi.view',
             'simrs.bridging.sync',
+            'simrs.casemix.view',
+            'simrs.casemix.manage',
+            'simrs.sirs.view',
+            'simrs.ai.clinical',
         ]);
 
         $farmasi->syncPermissions([
@@ -157,6 +187,9 @@ class RolePermissionSeeder extends Seeder
             'simrs.farmasi.stock',
             'simrs.cppt.view',
             'simrs.cppt.write',
+            'simrs.mutu.view',
+            'simrs.mutu.manage',
+            'simrs.ai.clinical',
         ]);
 
         $pendaftaran->syncPermissions([
@@ -179,6 +212,8 @@ class RolePermissionSeeder extends Seeder
             'simrs.dashboard.view',
             'simrs.penunjang.view',
             'simrs.penunjang.result',
+            'simrs.unit-khusus.view',
+            'simrs.unit-khusus.manage',
         ]);
 
         $kasir->syncPermissions([
@@ -196,6 +231,8 @@ class RolePermissionSeeder extends Seeder
             'simrs.akuntansi.journal',
             'simrs.akuntansi.close',
             'simrs.kasir.view',
+            'simrs.casemix.view',
+            'simrs.sirs.view',
             'simrs.audit.view',
         ]);
 
@@ -208,6 +245,12 @@ class RolePermissionSeeder extends Seeder
             'simrs.cppt.view',
             'simrs.staff.view',
             'simrs.audit.view',
+            'simrs.bedah.view',
+            'simrs.casemix.view',
+            'simrs.unit-khusus.view',
+            'simrs.mutu.view',
+            'simrs.sirs.view',
+            'simrs.ai.management',
         ]);
 
         $demoRole->syncPermissions([

@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\SatuSehat\SyncLogController;
 use App\Http\Controllers\Api\SatuSehat\TokenController;
 use App\Http\Controllers\Api\Simrs\SimrsApiController;
 use App\Http\Controllers\Api\SimulationController;
+use App\Http\Controllers\Simrs\SimrsAiController;
 use App\Http\Controllers\Web\DisplayAntreanController;
 use App\Http\Middleware\SimulationResponse;
 use Illuminate\Support\Facades\Route;
@@ -192,6 +193,19 @@ Route::prefix('v1')->middleware(['throttle:api', 'client.api'])->group(function 
             ->middleware('permission:simrs.penunjang.order');
         Route::post('/cppt/visits/{visit}/notes', [SimrsApiController::class, 'submitCpptNote'])
             ->middleware('permission:simrs.cppt.write');
+
+        Route::prefix('ai')->middleware('throttle:ai')->group(function () {
+            Route::post('/visits/{visit}/soap-draft', [SimrsAiController::class, 'soapDraft'])
+                ->middleware('permission:simrs.ai.clinical');
+            Route::post('/visits/{visit}/casemix-audit', [SimrsAiController::class, 'casemixAudit'])
+                ->middleware('permission:simrs.ai.clinical');
+            Route::post('/visits/{visit}/cdss-safety', [SimrsAiController::class, 'cdssSafety'])
+                ->middleware('permission:simrs.ai.clinical');
+            Route::post('/triage-ews', [SimrsAiController::class, 'triageEws'])
+                ->middleware('permission:simrs.ai.clinical');
+            Route::post('/executive-copilot', [SimrsAiController::class, 'executiveCopilot'])
+                ->middleware('permission:simrs.ai.management');
+        });
     });
 
     Route::fallback(function () {

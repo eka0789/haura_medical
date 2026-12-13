@@ -17,6 +17,10 @@ class Doctor extends Model
         'name',
         'specialization',
         'sip_number',
+        'str_number',
+        'str_expires_at',
+        'sip_expires_at',
+        'service_fee_pct',
         'satusehat_practitioner_id',
         'practice_schedule',
         'daily_quota',
@@ -29,6 +33,9 @@ class Doctor extends Model
         return [
             'daily_quota' => 'integer',
             'consultation_fee' => 'decimal:2',
+            'service_fee_pct' => 'decimal:2',
+            'str_expires_at' => 'date',
+            'sip_expires_at' => 'date',
             'is_active' => 'boolean',
         ];
     }

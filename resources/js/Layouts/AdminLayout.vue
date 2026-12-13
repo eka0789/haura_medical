@@ -100,6 +100,12 @@ const navigationGroups = computed(() => {
     if (can('simrs.farmasi.view')) {
         clinicalItems.push({ label: 'Farmasi & Stok FEFO', href: '/simrs/farmasi', icon: 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z' });
     }
+    if (can('simrs.bedah.view')) {
+        clinicalItems.push({ label: 'Bedah (IBS) & Kebidanan', href: '/simrs/bedah-kebidanan', icon: 'M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4' });
+    }
+    if (can('simrs.unit-khusus.view') || can('simrs.mutu.view')) {
+        clinicalItems.push({ label: 'Unit Khusus, EWS & Mutu', href: '/simrs/unit-khusus', icon: 'M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z' });
+    }
     if (clinicalItems.length > 0) {
         groups.push({ title: 'Pelayanan Klinis', items: clinicalItems });
     }
@@ -110,6 +116,12 @@ const navigationGroups = computed(() => {
     }
     if (can('simrs.akuntansi.view')) {
         financeAdminItems.push({ label: 'Akuntansi & Neraca', href: '/simrs/akuntansi', icon: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z' });
+    }
+    if (can('simrs.casemix.view')) {
+        financeAdminItems.push({ label: 'Casemix INA-CBGs', href: '/simrs/casemix', icon: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2' });
+    }
+    if (can('simrs.sirs.view')) {
+        financeAdminItems.push({ label: 'Laporan SIRS & AI Copilot', href: '/simrs/laporan-sirs', icon: 'M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z' });
     }
     if (can('simrs.master.view')) {
         financeAdminItems.push({ label: 'Master Data RS', href: '/simrs/master-data', icon: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4' });

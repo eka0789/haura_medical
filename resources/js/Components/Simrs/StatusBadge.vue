@@ -7,13 +7,13 @@ const props = defineProps({
 
 const style = computed(() => {
     const val = (props.status || '').toUpperCase();
-    if (['COMPLETED', 'VERIFIED', 'PAID', 'AVAILABLE', 'OPEN', 'DISPENSED', 'SUCCESS', 'RECONCILED', 'DISCHARGED', 'HIJAU', 'GIVEN', 'NORMAL', 'ACTIVE'].includes(val)) {
+    if (['COMPLETED', 'VERIFIED', 'PAID', 'AVAILABLE', 'OPEN', 'DISPENSED', 'SUCCESS', 'RECONCILED', 'DISCHARGED', 'HIJAU', 'GIVEN', 'NORMAL', 'ACTIVE', 'VALID', 'SUBMITTED'].includes(val)) {
         return { box: 'bg-emerald-50 text-emerald-800 border-emerald-200', dot: 'bg-emerald-600' };
     }
-    if (['CANCELLED', 'VOID', 'REFUNDED', 'FAILED', 'OCCUPIED', 'MERAH', 'DECEASED', 'CRITICAL', 'STAT', 'REFUSED', 'INACTIVE'].includes(val)) {
+    if (['CANCELLED', 'VOID', 'REFUNDED', 'FAILED', 'OCCUPIED', 'MERAH', 'DECEASED', 'CRITICAL', 'STAT', 'REFUSED', 'INACTIVE', 'EXPIRED'].includes(val)) {
         return { box: 'bg-rose-50 text-rose-800 border-rose-200', dot: 'bg-rose-600' };
     }
-    if (['BILLING', 'PARTIAL', 'ORDERED', 'IN_PROGRESS', 'PHARMACY', 'OBSERVATION', 'KUNING', 'RETURNED', 'TRIAGE', 'URGENT', 'HELD', 'HIGH', 'LOW'].includes(val)) {
+    if (['BILLING', 'PARTIAL', 'ORDERED', 'IN_PROGRESS', 'PHARMACY', 'OBSERVATION', 'KUNING', 'RETURNED', 'TRIAGE', 'URGENT', 'HELD', 'HIGH', 'LOW', 'CLEANING', 'EXPIRING_SOON', 'PENDING'].includes(val)) {
         return { box: 'bg-amber-50 text-amber-800 border-amber-200', dot: 'bg-amber-500' };
     }
     if (['CLOSED', 'HITAM'].includes(val)) {

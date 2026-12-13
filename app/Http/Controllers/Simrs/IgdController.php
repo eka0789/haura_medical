@@ -20,12 +20,25 @@ class IgdController extends Controller
 {
     public function index(): Response
     {
+        $visits = Visit::with(['patient:id,medical_record_no,name,nik,is_unidentified,allergies', 'doctor:id,name', 'medicalRecord:id,visit_id,is_locked'])
+            ->where('visit_type', 'IGD')
+            ->latest('registered_at')
+            ->limit(40)
+            ->get()
+            ->map(function (Visit $visit) {
+                $arr = $visit->toArray();
+                if (! empty($arr['patient']['nik'])) {
+                    $nik = (string) $arr['patient']['nik'];
+                    $arr['patient']['nik'] = strlen($nik) > 8
+                        ? substr($nik, 0, 4).str_repeat('*', strlen($nik) - 8).substr($nik, -4)
+                        : str_repeat('*', strlen($nik));
+                }
+
+                return $arr;
+            });
+
         return Inertia::render('Simrs/Igd', [
-            'visits' => Visit::with(['patient:id,medical_record_no,name,nik,is_unidentified,allergies', 'doctor:id,name', 'medicalRecord:id,visit_id,is_locked'])
-                ->where('visit_type', 'IGD')
-                ->latest('registered_at')
-                ->limit(40)
-                ->get(),
+            'visits' => $visits,
             'doctors' => Doctor::where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'insurers' => Insurer::where('is_active', true)->orderBy('code')->get(['id', 'code', 'name']),
         ]);
@@ -76,6 +89,10 @@ class IgdController extends Controller
         try {
             $old = DB::transaction(function () use ($visit, $validated) {
                 $locked = Visit::query()->whereKey($visit->id)->lockForUpdate()->firstOrFail();
+
+                if ($locked->visit_type !== 'IGD') {
+                    throw new DomainException('Kunjungan ini bukan kunjungan IGD.', 422);
+                }
 
                 if ($locked->status === 'CANCELLED') {
                     throw new DomainException('Kunjungan IGD yang dibatalkan tidak dapat diperbarui.', 422);

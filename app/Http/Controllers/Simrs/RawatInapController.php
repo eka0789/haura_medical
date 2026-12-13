@@ -92,12 +92,27 @@ class RawatInapController extends Controller
             'disposition' => ['required', 'in:PULANG,RUJUK,MENINGGAL'],
             'discharge_summary' => ['required', 'string'],
             'force_unpaid_override' => ['nullable', 'boolean'],
+            'require_cleaning' => ['nullable', 'boolean'],
         ]);
+        $validated['require_cleaning'] = $request->has('require_cleaning')
+            ? $request->boolean('require_cleaning')
+            : true;
 
         try {
             $service->discharge($admission, $validated, $request->user());
 
-            return back()->with('success', "Pasien {$admission->admission_no} telah dipulangkan & tempat tidur dibebaskan.");
+            return back()->with('success', "Pasien {$admission->admission_no} telah dipulangkan & bed masuk antrean sterilisasi PPI.");
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function markBedClean(Request $request, Bed $bed, InpatientService $service): RedirectResponse
+    {
+        try {
+            $service->markBedClean($bed, $request->user());
+
+            return back()->with('success', "Tempat tidur {$bed->code} selesai disterilisasi & siap digunakan kembali.");
         } catch (DomainException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }

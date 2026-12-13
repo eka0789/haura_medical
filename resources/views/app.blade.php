@@ -9,29 +9,29 @@
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
         <link rel="manifest" href="/manifest.json">
         <meta name="theme-color" content="#115e59">
-        <title inertia>{{ config('app.name', 'SIMRS Gateway - API Bridging BPJS & SATUSEHAT') }}</title>
+        <title inertia>{{ config('app.name', 'HAURA MEDICAL') }} - Portal Layanan Rumah Sakit &amp; SIMRS Terpadu</title>
 
-        <meta name="description" content="SIMRS Gateway: Infrastruktur API Bridging BPJS Kesehatan (VClaim, Antrean RS, Apotek, PCare, Aplicares, Rekam Medis) dan Kemenkes SATUSEHAT FHIR R4. Sedia simulator mock sandbox dan lisensi source code on-premise.">
-        <meta name="keywords" content="SIMRS, Bridging BPJS, BPJS Kesehatan, VClaim v2, Antrean RS, SATUSEHAT Kemenkes, FHIR R4, Rekam Medis Elektronik, Aplicares, PCare, Source Code SIMRS, API Gateway Rumah Sakit">
+        <meta name="description" content="{{ config('app.name', 'HAURA MEDICAL') }}: Portal layanan rumah sakit terpadu — IGD 24 jam, poliklinik spesialis, jadwal dokter real-time, ketersediaan kamar rawat inap, pendaftaran mandiri APM, bridging BPJS Kesehatan &amp; SATUSEHAT FHIR R4.">
+        <meta name="keywords" content="Rumah Sakit, Portal Pasien, Jadwal Dokter, Ketersediaan Kamar Rawat Inap, APM Kiosk, Antrean Poliklinik, SIMRS, Bridging BPJS, VClaim, Antrean RS, SATUSEHAT Kemenkes">
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
         <link rel="canonical" href="{{ url()->current() }}">
 
         <!-- Open Graph / WhatsApp / Facebook -->
         <meta property="og:type" content="website">
         <meta property="og:url" content="{{ url()->current() }}">
-        <meta property="og:title" content="SIMRS Gateway - Solusi Bridging BPJS Kesehatan & SATUSEHAT">
-        <meta property="og:description" content="Integrasi cepat SIMRS ke BPJS Kesehatan dan SATUSEHAT. Otomatisasi enkripsi AES-256, HMAC-SHA256, dan dekripsi LZ-string. Tersedia simulator & lisensi source code RS.">
+        <meta property="og:title" content="{{ config('app.name', 'HAURA MEDICAL') }} - Portal Layanan Rumah Sakit &amp; SIMRS Terpadu">
+        <meta property="og:description" content="Layanan IGD 24 jam, poliklinik spesialis, jadwal praktik dokter, informasi kamar rawat inap real-time, anjungan pendaftaran mandiri (APM), serta sistem SIMRS terintegrasi BPJS &amp; SATUSEHAT.">
         <meta property="og:locale" content="id_ID">
-        <meta property="og:site_name" content="SIMRS Gateway">
+        <meta property="og:site_name" content="{{ config('app.name', 'HAURA MEDICAL') }}">
         <meta property="og:image" content="{{ url('/images/og-image.png') }}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
-        <meta property="og:image:alt" content="SIMRS Gateway: SIMRS ke Gateway ke BPJS dan SATUSEHAT">
+        <meta property="og:image:alt" content="{{ config('app.name', 'HAURA MEDICAL') }}: Portal Layanan Rumah Sakit dan SIMRS">
 
         <!-- Twitter Card -->
         <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" content="SIMRS Gateway - API Bridging BPJS & SATUSEHAT">
-        <meta name="twitter:description" content="Infrastruktur API Bridging BPJS Kesehatan & SATUSEHAT FHIR R4 untuk Rumah Sakit, Klinik, dan Vendor SIMRS.">
+        <meta name="twitter:title" content="{{ config('app.name', 'HAURA MEDICAL') }} - Portal Layanan Rumah Sakit &amp; SIMRS Terpadu">
+        <meta name="twitter:description" content="Layanan rumah sakit terpadu: jadwal dokter, info bed rawat inap real-time, APM pasien, serta SIMRS &amp; bridging BPJS/SATUSEHAT.">
         <meta name="twitter:image" content="{{ url('/images/og-image.png') }}">
 
         @if(request()->routeIs('landing'))

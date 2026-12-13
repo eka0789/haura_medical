@@ -7,7 +7,10 @@ use App\Models\Simrs\Medicine;
 use App\Models\Simrs\MedicineBatch;
 use App\Models\Simrs\Prescription;
 use App\Models\Simrs\PrescriptionItem;
+use App\Models\Simrs\PurchaseOrder;
+use App\Models\Simrs\PurchaseOrderItem;
 use App\Models\Simrs\StockMovement;
+use App\Models\Simrs\StockTransfer;
 use App\Models\Simrs\Visit;
 use App\Models\User;
 use App\Services\Audit\AuditTrailService;
@@ -492,6 +495,236 @@ class PharmacyService
         return [
             'low_stock' => $lowStock,
             'near_expiry' => $nearExpiry,
+        ];
+    }
+
+    public function transferStock(int $medicineId, string $fromWarehouse, string $toWarehouse, int $qty, string $notes, User $actor): StockTransfer
+    {
+        $from = strtoupper(trim($fromWarehouse));
+        $to = strtoupper(trim($toWarehouse));
+        if ($from === $to) {
+            throw new DomainException('Gudang asal dan tujuan mutasi tidak boleh sama.', 422);
+        }
+        if ($qty <= 0) {
+            throw new DomainException('Jumlah mutasi stok harus lebih besar dari 0.', 422);
+        }
+
+        return DB::transaction(function () use ($medicineId, $from, $to, $qty, $notes, $actor) {
+            $medicine = Medicine::query()->findOrFail($medicineId);
+            $sourceBatches = MedicineBatch::query()
+                ->where('medicine_id', $medicine->id)
+                ->where('warehouse', $from)
+                ->where('stock_qty', '>', 0)
+                ->orderBy('expired_date')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $available = (int) $sourceBatches->sum('stock_qty');
+            if ($available < $qty) {
+                throw new DomainException("Stok {$medicine->name} di {$from} tidak mencukupi (tersedia {$available}, diminta {$qty}).", 422);
+            }
+
+            $prefix = 'TRF-'.now()->format('Ymd').'-';
+            $transferNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $last = StockTransfer::query()->where('transfer_no', 'like', $prefix.'%')->orderByDesc('id')->value('transfer_no');
+
+                return DocumentNumberService::extractTrailingNumber($last, $prefix);
+            });
+
+            $remaining = $qty;
+            foreach ($sourceBatches as $src) {
+                if ($remaining <= 0) {
+                    break;
+                }
+                $move = min($remaining, (int) $src->stock_qty);
+                $src->stock_qty -= $move;
+                $src->save();
+                $remaining -= $move;
+
+                $dest = MedicineBatch::query()
+                    ->where('medicine_id', $medicine->id)
+                    ->where('batch_no', $src->batch_no)
+                    ->where('warehouse', $to)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($dest) {
+                    $dest->stock_qty += $move;
+                    $dest->save();
+                } else {
+                    $dest = MedicineBatch::create([
+                        'medicine_id' => $medicine->id,
+                        'supplier_id' => $src->supplier_id,
+                        'batch_no' => $src->batch_no,
+                        'expired_date' => $src->expired_date,
+                        'stock_qty' => $move,
+                        'cost_price' => $src->cost_price,
+                        'warehouse' => $to,
+                    ]);
+                }
+
+                StockMovement::create([
+                    'medicine_id' => $medicine->id,
+                    'medicine_batch_id' => $src->id,
+                    'movement_type' => 'TRANSFER',
+                    'qty_delta' => -$move,
+                    'balance_after' => $src->stock_qty,
+                    'reference_type' => StockTransfer::class,
+                    'reference_id' => null,
+                    'notes' => "Mutasi keluar {$transferNo} ke {$to}: {$notes}",
+                    'user_id' => $actor->id,
+                    'created_at' => now(),
+                ]);
+
+                StockMovement::create([
+                    'medicine_id' => $medicine->id,
+                    'medicine_batch_id' => $dest->id,
+                    'movement_type' => 'TRANSFER',
+                    'qty_delta' => $move,
+                    'balance_after' => $dest->stock_qty,
+                    'reference_type' => StockTransfer::class,
+                    'reference_id' => null,
+                    'notes' => "Mutasi masuk {$transferNo} dari {$from}: {$notes}",
+                    'user_id' => $actor->id,
+                    'created_at' => now(),
+                ]);
+            }
+
+            $transfer = StockTransfer::create([
+                'transfer_no' => $transferNo,
+                'medicine_id' => $medicine->id,
+                'from_warehouse' => $from,
+                'to_warehouse' => $to,
+                'qty' => $qty,
+                'notes' => $notes,
+                'transferred_by' => $actor->id,
+                'transferred_at' => now(),
+            ]);
+
+            $this->audit->record(
+                action: 'simrs.pharmacy.stock_transferred',
+                module: 'pharmacy',
+                auditableType: StockTransfer::class,
+                auditableId: $transfer->id,
+                newValues: ['transfer_no' => $transferNo, 'from' => $from, 'to' => $to, 'qty' => $qty],
+                actor: $actor
+            );
+
+            return $transfer->fresh('medicine', 'transferredBy');
+        });
+    }
+
+    public function createPurchaseOrder(array $data, User $actor): PurchaseOrder
+    {
+        if (empty($data['items']) || ! is_array($data['items'])) {
+            throw new DomainException('PO wajib berisi minimal 1 item obat/alkes.', 422);
+        }
+
+        return DB::transaction(function () use ($data, $actor) {
+            $prefix = 'PO-'.now()->format('Ymd').'-';
+            $poNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $last = PurchaseOrder::query()->where('po_no', 'like', $prefix.'%')->orderByDesc('id')->value('po_no');
+
+                return DocumentNumberService::extractTrailingNumber($last, $prefix);
+            });
+
+            $po = PurchaseOrder::create([
+                'po_no' => $poNo,
+                'supplier_id' => $data['supplier_id'],
+                'warehouse' => strtoupper((string) ($data['warehouse'] ?? 'GUDANG_UTAMA')),
+                'status' => 'ORDERED',
+                'total_amount' => 0,
+                'notes' => $data['notes'] ?? null,
+                'ordered_by' => $actor->id,
+            ]);
+
+            $total = 0.0;
+            foreach ($data['items'] as $row) {
+                $med = Medicine::query()->findOrFail($row['medicine_id']);
+                $qty = max(1, (int) $row['qty']);
+                $cost = round((float) ($row['unit_cost'] ?? $med->cost_price), 2);
+                $sub = round($qty * $cost, 2);
+                $total += $sub;
+
+                PurchaseOrderItem::create([
+                    'purchase_order_id' => $po->id,
+                    'medicine_id' => $med->id,
+                    'qty' => $qty,
+                    'unit_cost' => $cost,
+                    'subtotal' => $sub,
+                    'batch_no' => $row['batch_no'] ?? null,
+                    'expired_date' => $row['expired_date'] ?? now()->addYear()->toDateString(),
+                ]);
+            }
+
+            $po->update(['total_amount' => round($total, 2)]);
+
+            $this->audit->record(
+                action: 'simrs.pharmacy.po_created',
+                module: 'pharmacy',
+                auditableType: PurchaseOrder::class,
+                auditableId: $po->id,
+                newValues: ['po_no' => $poNo, 'total_amount' => $po->total_amount],
+                actor: $actor
+            );
+
+            return $po->fresh(['supplier', 'items.medicine']);
+        });
+    }
+
+    public function receivePurchaseOrder(PurchaseOrder $po, User $actor): PurchaseOrder
+    {
+        return DB::transaction(function () use ($po, $actor) {
+            $locked = PurchaseOrder::query()->with('items.medicine')->whereKey($po->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status === 'RECEIVED') {
+                throw new DomainException("PO {$locked->po_no} sudah diterima sebelumnya.", 422);
+            }
+
+            foreach ($locked->items as $idx => $item) {
+                $batchNo = $item->batch_no ?: ($locked->po_no.'-'.($idx + 1));
+                $expDate = $item->expired_date?->toDateString() ?? now()->addYear()->toDateString();
+
+                $this->receiveStock([
+                    'medicine_id' => $item->medicine_id,
+                    'supplier_id' => $locked->supplier_id,
+                    'batch_no' => $batchNo,
+                    'expired_date' => $expDate,
+                    'qty' => $item->qty,
+                    'cost_price' => (float) $item->unit_cost,
+                    'warehouse' => $locked->warehouse,
+                    'notes' => "Penerimaan PO {$locked->po_no}",
+                ], $actor);
+            }
+
+            $locked->update([
+                'status' => 'RECEIVED',
+                'received_by' => $actor->id,
+                'received_at' => now(),
+            ]);
+
+            return $locked->fresh(['supplier', 'items.medicine', 'receivedBy']);
+        });
+    }
+
+    public function sipnapSummary(): array
+    {
+        $monitored = Medicine::query()
+            ->where('is_active', true)
+            ->where(function ($q) {
+                $q->where('is_narcotic', true)
+                    ->orWhere('is_high_alert', true)
+                    ->orWhere('is_lasa', true);
+            })
+            ->withSum('batches', 'stock_qty')
+            ->orderBy('name')
+            ->get();
+
+        return [
+            'narcotics_count' => $monitored->where('is_narcotic', true)->count(),
+            'high_alert_count' => $monitored->where('is_high_alert', true)->count(),
+            'lasa_count' => $monitored->where('is_lasa', true)->count(),
+            'items' => $monitored,
         ];
     }
 }

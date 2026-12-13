@@ -3,6 +3,7 @@
 namespace App\Services\Simrs;
 
 use App\Models\Simrs\DiagnosticOrder;
+use App\Models\Simrs\InvoiceItem;
 use App\Models\Simrs\Tariff;
 use App\Models\Simrs\Visit;
 use App\Models\User;
@@ -190,6 +191,13 @@ class DiagnosticService
                 actor: $actor
             );
 
+            $visitForSync = $locked->visit;
+            if ($visitForSync) {
+                DB::afterCommit(function () use ($visitForSync, $actor) {
+                    app(ClinicalBridgingService::class)->dispatchSatuSehatSync($visitForSync, 'diagnostic_verified', $actor);
+                });
+            }
+
             return $locked->fresh(['visit', 'patient', 'orderedBy', 'verifiedBy', 'tariff']);
         });
     }
@@ -197,13 +205,25 @@ class DiagnosticService
     public function cancelOrder(DiagnosticOrder $order, string $reason, User $actor): DiagnosticOrder
     {
         return DB::transaction(function () use ($order, $reason, $actor) {
-            $locked = DiagnosticOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            $locked = DiagnosticOrder::query()->with('visit.invoice')->whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, ['ORDERED', 'IN_PROGRESS'], true)) {
                 throw new DomainException('Hanya order yang belum selesai yang dapat dibatalkan.', 422);
             }
 
             $locked->update(['status' => 'CANCELLED']);
+
+            $invoice = $locked->visit?->invoice;
+            if ($invoice && in_array($invoice->status, ['OPEN', 'PARTIAL'], true)) {
+                $removed = InvoiceItem::query()
+                    ->where('invoice_id', $invoice->id)
+                    ->where('reference_key', 'DIAG-'.$locked->order_no)
+                    ->delete();
+
+                if ($removed > 0) {
+                    $this->billing->recalculateInvoice($invoice, $actor);
+                }
+            }
 
             $this->audit->record(
                 action: 'simrs.diagnostic.cancelled',

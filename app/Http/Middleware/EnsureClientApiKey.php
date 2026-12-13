@@ -77,6 +77,19 @@ class EnsureClientApiKey
             ], 401);
         }
 
+        if ($user->is_active === false) {
+            $durationMs = (int) max(1, round((microtime(true) - $startTime) * 1000));
+            $this->logRequest($request, $user, 403, $durationMs, '403 Forbidden: Akun staf dinonaktifkan');
+
+            return response()->json([
+                'metaData' => [
+                    'code' => '403',
+                    'message' => 'Akses ditolak: akun staf sedang dinonaktifkan oleh pengelola rumah sakit.',
+                ],
+                'response' => null,
+            ], 403);
+        }
+
         // Always track daily request count for all users (trial & pro)
         $quotaNow = now('Asia/Jakarta');
         $today = $quotaNow->format('Y-m-d');

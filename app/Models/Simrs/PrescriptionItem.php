@@ -15,6 +15,8 @@ class PrescriptionItem extends Model
         'dosage',
         'unit_price',
         'subtotal',
+        'satusehat_medication_request_id',
+        'satusehat_medication_dispense_id',
     ];
 
     protected function casts(): array

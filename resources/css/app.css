@@ -176,6 +176,67 @@ body {
     color: #fff;
 }
 
+/* Public Portal Smooth Reveals, Cards, Media & Accordion */
+.js-reveal-ready .portal-reveal {
+    opacity: 0;
+    transform: translateY(14px);
+    transition:
+        opacity 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+        transform 480ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+}
+
+.js-reveal-ready .portal-reveal.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.portal-card {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 1rem;
+    transition:
+        transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+        border-color 180ms ease,
+        box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.portal-card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: rgba(15, 118, 110, 0.28);
+    box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.14);
+}
+
+.portal-card-interactive:active {
+    transform: translateY(0) scale(0.992);
+}
+
+.portal-img-zoom {
+    transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .portal-img-zoom {
+    transform: scale(1.03);
+}
+
+.portal-bar-fill {
+    transform-origin: left center;
+    transition: transform 650ms cubic-bezier(0.16, 1, 0.3, 1) 120ms;
+}
+
+.accordion-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.accordion-grid[data-open='true'] {
+    grid-template-rows: 1fr;
+}
+
+.accordion-inner {
+    overflow: hidden;
+}
+
 @media print {
     body {
         background: #ffffff !important;
@@ -195,6 +256,11 @@ body {
     .apm-ticket {
         transform: none;
         transition: none;
+    }
+
+    .js-reveal-ready .portal-reveal {
+        opacity: 1 !important;
+        transform: none !important;
     }
 
     *, *::before, *::after {

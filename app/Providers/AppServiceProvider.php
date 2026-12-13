@@ -79,5 +79,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('global', function (Request $request) {
             return Limit::perMinute(180)->by($request->ip());
         });
+
+        // 9. Limiter AI Gateway: Max 30 request per menit per user
+        RateLimiter::for('ai', function (Request $request) {
+            return Limit::perMinute(30)->by($request->user()?->id ?: $request->ip());
+        });
     }
 }

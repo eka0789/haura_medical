@@ -14,6 +14,24 @@ const props = defineProps({
     movements: { type: Array, default: () => [] },
     suppliers: { type: Array, default: () => [] },
     alerts: { type: Object, default: () => ({ low_stock: [], near_expiry: [] }) },
+    purchaseOrders: { type: Array, default: () => [] },
+    transfers: { type: Array, default: () => [] },
+    sipnapSummary: { type: Object, default: () => ({ narcotics_count: 0, high_alert_count: 0, lasa_count: 0, items: [] }) },
+});
+
+const transferForm = useForm({
+    medicine_id: props.medicines[0]?.id || '',
+    from_warehouse: 'DEPO_FARMASI',
+    to_warehouse: 'DEPO_IGD',
+    qty: 10,
+    notes: 'Distribusi stok depo',
+});
+
+const poForm = useForm({
+    supplier_id: props.suppliers[0]?.id || '',
+    warehouse: 'GUDANG_UTAMA',
+    notes: '',
+    items: [{ medicine_id: props.medicines[0]?.id || '', qty: 100, unit_cost: props.medicines[0]?.cost_price || 500 }],
 });
 
 const page = usePage();
@@ -95,7 +113,7 @@ const daysUntilExpiry = (dateStr) => {
 
             <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
                 <button
-                    v-for="t in [['resep','Antrean E-Resep'],['stok','Batch & Stok Opname'],['terima','Penerimaan Obat'],['log','Kartu Stok (Audit)']]"
+                    v-for="t in [['resep','Antrean E-Resep'],['stok','Batch & Stok Opname'],['terima','Penerimaan Obat'],['mutasi','Mutasi & PO Supplier'],['sipnap','High-Alert / LASA / SIPNAP'],['log','Kartu Stok (Audit)']]"
                     :key="t[0]"
                     type="button"
                     @click="activeTab = t[0]"
@@ -188,6 +206,8 @@ const daysUntilExpiry = (dateStr) => {
                             <option value="DEPO_FARMASI">Depo Farmasi</option>
                             <option value="GUDANG_UTAMA">Gudang Utama</option>
                             <option value="DEPO_IGD">Depo IGD</option>
+                            <option value="DEPO_OK">Depo Kamar Operasi (OK)</option>
+                            <option value="DEPO_RANAP">Depo Rawat Inap</option>
                         </select>
                     </div>
                     <div class="space-y-1">
@@ -211,6 +231,97 @@ const daysUntilExpiry = (dateStr) => {
                     {{ receiveForm.processing ? 'Menyimpan...' : 'Terima Stok & Catat Jurnal' }}
                 </button>
             </form>
+
+            <!-- Tab Mutasi Antar-Depo & PO Supplier -->
+            <div v-if="activeTab === 'mutasi'" class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+                <form @submit.prevent="transferForm.post('/simrs/farmasi/transfer')" class="hospital-card p-5 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Mutasi Antar-Gudang / Depo (FEFO)</h2>
+                    <select v-model="transferForm.medicine_id" class="hospital-input">
+                        <option v-for="m in medicines" :key="m.id" :value="m.id">{{ m.name }}</option>
+                    </select>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <select v-model="transferForm.from_warehouse" class="hospital-input">
+                            <option value="GUDANG_UTAMA">Gudang Utama</option>
+                            <option value="DEPO_FARMASI">Depo Farmasi</option>
+                            <option value="DEPO_IGD">Depo IGD</option>
+                            <option value="DEPO_OK">Depo OK</option>
+                            <option value="DEPO_RANAP">Depo Ranap</option>
+                        </select>
+                        <select v-model="transferForm.to_warehouse" class="hospital-input">
+                            <option value="DEPO_IGD">Depo IGD</option>
+                            <option value="DEPO_OK">Depo OK</option>
+                            <option value="DEPO_RANAP">Depo Ranap</option>
+                            <option value="DEPO_FARMASI">Depo Farmasi</option>
+                            <option value="GUDANG_UTAMA">Gudang Utama</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <input v-model="transferForm.qty" type="number" min="1" class="hospital-input font-mono" />
+                        <input v-model="transferForm.notes" type="text" required placeholder="Alasan mutasi..." class="hospital-input" />
+                    </div>
+                    <button type="submit" :disabled="transferForm.processing" class="hospital-btn-primary w-full py-2">Kirim Mutasi Stok</button>
+                </form>
+
+                <div class="hospital-card p-5 space-y-4">
+                    <h2 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">Purchase Order (PO) Supplier</h2>
+                    <form @submit.prevent="poForm.post('/simrs/farmasi/purchase-orders')" class="space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select v-model="poForm.supplier_id" class="hospital-input">
+                                <option v-for="s in suppliers" :key="s.id" :value="s.id">{{ s.name }}</option>
+                            </select>
+                            <select v-model="poForm.warehouse" class="hospital-input">
+                                <option value="GUDANG_UTAMA">Gudang Utama</option>
+                                <option value="DEPO_FARMASI">Depo Farmasi</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <select v-model="poForm.items[0].medicine_id" class="col-span-2 hospital-input">
+                                <option v-for="m in medicines" :key="m.id" :value="m.id">{{ m.name }}</option>
+                            </select>
+                            <input v-model="poForm.items[0].qty" type="number" min="1" class="hospital-input font-mono" />
+                        </div>
+                        <button type="submit" :disabled="poForm.processing" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800">Buat PO Supplier</button>
+                    </form>
+                    <div class="divide-y divide-slate-100">
+                        <div v-for="po in purchaseOrders" :key="po.id" class="py-2 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="font-mono font-bold">{{ po.po_no }} &bull; {{ po.supplier?.name }}</div>
+                                <div class="text-[11px] text-slate-500">Total: Rp {{ Number(po.total_amount).toLocaleString('id-ID') }} &bull; {{ po.status }}</div>
+                            </div>
+                            <button v-if="po.status === 'ORDERED'" type="button" @click="router.post(`/simrs/farmasi/purchase-orders/${po.id}/receive`)" class="text-teal-700 font-bold hover:underline">
+                                Terima Barang
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab SIPNAP / High-Alert / LASA -->
+            <div v-if="activeTab === 'sipnap'" class="hospital-card p-5 space-y-4 text-xs">
+                <div class="grid grid-cols-3 gap-3 tabular-nums">
+                    <div class="rounded-xl bg-rose-50 border border-rose-200 p-3 font-bold text-rose-900">Narkotika (SIPNAP): {{ sipnapSummary.narcotics_count }}</div>
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 font-bold text-amber-900">Obat High-Alert: {{ sipnapSummary.high_alert_count }}</div>
+                    <div class="rounded-xl bg-sky-50 border border-sky-200 p-3 font-bold text-sky-900">Obat LASA: {{ sipnapSummary.lasa_count }}</div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100 tabular-nums">
+                        <thead class="bg-slate-50 font-bold text-slate-600 uppercase">
+                            <tr><th class="px-4 py-2.5 text-left">Obat</th><th class="px-4 py-2.5 text-left">Klasifikasi Keselamatan</th><th class="px-4 py-2.5 text-right">Stok Total</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="m in sipnapSummary.items || []" :key="m.id">
+                                <td class="px-4 py-2.5 font-semibold">{{ m.name }}</td>
+                                <td class="px-4 py-2.5 space-x-1">
+                                    <span v-if="m.is_narcotic" class="rounded bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">NARKOTIKA</span>
+                                    <span v-if="m.is_high_alert" class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">HIGH-ALERT</span>
+                                    <span v-if="m.is_lasa" class="rounded bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">LASA</span>
+                                </td>
+                                <td class="px-4 py-2.5 text-right font-mono font-bold">{{ m.batches_sum_stock_qty || 0 }} {{ m.unit }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
             <!-- Tab Log Pergerakan -->
             <div v-if="activeTab === 'log'" class="hospital-card overflow-hidden">

@@ -17,6 +17,7 @@ class MedicalRecordService
     public function __construct(
         private readonly BillingService $billing,
         private readonly AuditTrailService $audit,
+        private readonly TteSignatureService $tte,
     ) {}
 
     public function saveSoap(Visit $visit, array $data, User $actor): MedicalRecord
@@ -126,27 +127,15 @@ class MedicalRecordService
                 throw new DomainException('Kelengkapan RME belum memenuhi syarat pengesahan (Subjective, Objective, dan Diagnosis Utama ICD-10 wajib diisi).', 422);
             }
 
-            $signedAt = now();
-            $signaturePayload = json_encode([
-                'record_id' => $locked->id,
-                'visit_id' => $locked->visit_id,
-                'patient_id' => $locked->patient_id,
-                'subjective' => $locked->subjective,
-                'objective' => $locked->objective,
-                'assessment' => $locked->assessment,
-                'plan' => $locked->plan,
-                'primary_icd10' => $locked->primary_icd10,
-                'signed_by' => $actor->id,
-                'signed_at' => $signedAt->toIso8601String(),
-            ], JSON_UNESCAPED_UNICODE);
-
-            $hash = hash('sha256', (string) $signaturePayload);
+            $signed = $this->tte->signMedicalRecord($locked, $actor);
 
             $locked->update([
                 'is_locked' => true,
                 'signed_by' => $actor->id,
-                'signed_at' => $signedAt,
-                'electronic_signature_hash' => $hash,
+                'signed_at' => $signed['signed_at'],
+                'electronic_signature_hash' => $signed['hash'],
+                'tte_provider' => $signed['provider'],
+                'tte_certificate_id' => $signed['certificate_id'],
             ]);
 
             $this->audit->record(
@@ -156,7 +145,8 @@ class MedicalRecordService
                 auditableId: $locked->id,
                 newValues: [
                     'is_locked' => true,
-                    'signature_hash' => substr($hash, 0, 16).'...',
+                    'tte_provider' => $signed['provider'],
+                    'signature_hash' => substr($signed['hash'], 0, 16).'...',
                 ],
                 actor: $actor
             );

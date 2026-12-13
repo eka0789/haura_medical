@@ -46,10 +46,21 @@ class SimrsMasterSeeder extends Seeder
             ['code' => 'DR-IGD-01', 'bpjs_dpjp_code' => '901', 'poli' => 'IGD', 'name' => 'dr. Reza Kurniawan', 'specialization' => 'Dokter Jaga IGD', 'practice_schedule' => '00:00-23:59', 'daily_quota' => 200, 'consultation_fee' => 125000],
         ];
 
-        foreach ($doctors as $d) {
+        foreach ($doctors as $idx => $d) {
             $poliId = $poliModels[$d['poli']]->id;
             unset($d['poli']);
-            Doctor::updateOrCreate(['code' => $d['code']], $d + ['poliklinik_id' => $poliId, 'is_active' => true]);
+            Doctor::updateOrCreate(
+                ['code' => $d['code']],
+                $d + [
+                    'poliklinik_id' => $poliId,
+                    'str_number' => 'STR-3201000'.($idx + 1),
+                    'sip_number' => 'SIP-446/00'.($idx + 1).'/2026',
+                    'str_expires_at' => now()->addYears(3)->toDateString(),
+                    'sip_expires_at' => $idx === 1 ? now()->addDays(45)->toDateString() : now()->addYears(2)->toDateString(),
+                    'service_fee_pct' => 60.00,
+                    'is_active' => true,
+                ]
+            );
         }
 
         // 3. Rooms & Beds
@@ -94,6 +105,12 @@ class SimrsMasterSeeder extends Seeder
             ['code' => 'RAD-USG-ABD', 'name' => 'USG Abdomen Lengkap', 'category' => 'RADIOLOGY', 'price' => 350000],
             ['code' => 'RAD-CT-KEPALA', 'name' => 'CT Scan Kepala Non-Kontras', 'category' => 'RADIOLOGY', 'price' => 950000],
             ['code' => 'RAD-BNO-IVP', 'name' => 'Foto Polos Abdomen (BNO)', 'category' => 'RADIOLOGY', 'price' => 190000],
+            ['code' => 'IBS-APPENDEKTOMI', 'name' => 'Operasi Apendektomi (IBS)', 'category' => 'ACTION', 'icd9cm_code' => '47.09', 'price' => 4500000],
+            ['code' => 'IBS-SC', 'name' => 'Operasi Sectio Caesarea (IBS)', 'category' => 'ACTION', 'icd9cm_code' => '74.1', 'price' => 7500000],
+            ['code' => 'VK-NORMAL', 'name' => 'Pertolongan Persalinan Normal (VK/PONEK)', 'category' => 'ACTION', 'price' => 2200000],
+            ['code' => 'HD-SESI', 'name' => 'Sesi Hemodialisa Reguler (HD)', 'category' => 'ACTION', 'price' => 1150000],
+            ['code' => 'REHAB-FISIO', 'name' => 'Fisioterapi & Rehabilitasi Medik', 'category' => 'ACTION', 'price' => 175000],
+            ['code' => 'BDRS-PRC', 'name' => 'Crossmatch & Kantong Darah PRC (BDRS)', 'category' => 'ACTION', 'price' => 420000],
         ];
         foreach ($tariffs as $t) {
             Tariff::updateOrCreate(['code' => $t['code']], $t + ['is_active' => true]);
@@ -201,12 +218,28 @@ class SimrsMasterSeeder extends Seeder
             ['code' => 'OBT-NACL09', 'kfa_code' => '93001010', 'name' => 'NaCl 0.9% 500 mL Infus', 'unit' => 'BOTOL', 'allergen_tags' => [], 'min_stock' => 40, 'cost_price' => 7500, 'sell_price' => 16000, 'batches' => [
                 ['batch_no' => 'NACL-26A', 'expired_date' => now()->addMonths(18)->toDateString(), 'stock_qty' => 120],
             ]],
+            ['code' => 'OBT-IBUP400', 'kfa_code' => '93001011', 'name' => 'Ibuprofen 400 mg Tablet', 'unit' => 'TABLET', 'therapeutic_class' => 'NSAID', 'allergen_tags' => ['nsaid', 'ibuprofen'], 'min_stock' => 50, 'cost_price' => 450, 'sell_price' => 1200, 'batches' => [
+                ['batch_no' => 'IBU-26A', 'expired_date' => now()->addMonths(12)->toDateString(), 'stock_qty' => 200],
+            ]],
+            ['code' => 'OBT-CAPTO25', 'kfa_code' => '93001012', 'name' => 'Captopril 25 mg Tablet', 'unit' => 'TABLET', 'therapeutic_class' => 'ACE_INHIBITOR', 'is_lasa' => true, 'allergen_tags' => ['acei'], 'min_stock' => 40, 'cost_price' => 350, 'sell_price' => 1000, 'batches' => [
+                ['batch_no' => 'CAP-26A', 'expired_date' => now()->addMonths(12)->toDateString(), 'stock_qty' => 160],
+            ]],
+            ['code' => 'OBT-WARF2', 'kfa_code' => '93001013', 'name' => 'Warfarin 2 mg Tablet', 'unit' => 'TABLET', 'therapeutic_class' => 'ANTICOAGULANT', 'is_high_alert' => true, 'allergen_tags' => ['warfarin'], 'min_stock' => 20, 'cost_price' => 1800, 'sell_price' => 4500, 'batches' => [
+                ['batch_no' => 'WAR-26A', 'expired_date' => now()->addMonths(10)->toDateString(), 'stock_qty' => 80],
+            ]],
+            ['code' => 'OBT-MORF10', 'kfa_code' => '93001014', 'name' => 'Morphine 10 mg/mL Injeksi', 'unit' => 'AMPUL', 'category' => 'NARKOTIKA', 'therapeutic_class' => 'OPIOID', 'is_high_alert' => true, 'is_narcotic' => true, 'allergen_tags' => ['opioid'], 'min_stock' => 10, 'cost_price' => 28000, 'sell_price' => 60000, 'batches' => [
+                ['batch_no' => 'MOR-26A', 'expired_date' => now()->addMonths(12)->toDateString(), 'stock_qty' => 30],
+            ]],
         ];
 
         foreach ($medicines as $medData) {
             $batches = $medData['batches'];
             unset($medData['batches']);
-            $med = Medicine::updateOrCreate(['code' => $medData['code']], $medData + ['category' => 'OBAT', 'is_formularium' => true, 'is_active' => true]);
+            $med = Medicine::updateOrCreate(['code' => $medData['code']], $medData + [
+                'category' => $medData['category'] ?? 'OBAT',
+                'is_formularium' => true,
+                'is_active' => true,
+            ]);
             foreach ($batches as $b) {
                 MedicineBatch::firstOrCreate(
                     ['medicine_id' => $med->id, 'batch_no' => $b['batch_no'], 'warehouse' => 'DEPO_FARMASI'],

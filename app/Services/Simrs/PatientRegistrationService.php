@@ -68,6 +68,18 @@ class PatientRegistrationService
                 'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
                 'satusehat_patient_id' => $data['satusehat_patient_id'] ?? null,
                 'is_unidentified' => (bool) ($data['is_unidentified'] ?? ($nik === null)),
+                'birth_place' => $data['birth_place'] ?? null,
+                'religion' => $data['religion'] ?? null,
+                'marital_status' => $data['marital_status'] ?? null,
+                'education' => $data['education'] ?? null,
+                'occupation' => $data['occupation'] ?? null,
+                'mother_name' => $data['mother_name'] ?? null,
+                'nationality' => $data['nationality'] ?? 'WNI',
+                'province_code' => $data['province_code'] ?? null,
+                'regency_code' => $data['regency_code'] ?? null,
+                'district_code' => $data['district_code'] ?? null,
+                'village_code' => $data['village_code'] ?? null,
+                'language_preference' => $data['language_preference'] ?? 'Indonesia',
             ]);
 
             $this->audit->record(

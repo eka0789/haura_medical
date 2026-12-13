@@ -32,8 +32,17 @@ class ClinicalBridgingController extends Controller
         $validated = $request->validate([
             'no_kartu' => ['nullable', 'string', 'max:32'],
             'no_rujukan' => ['nullable', 'string', 'max:50'],
+            'asal_rujukan' => ['nullable', 'in:1,2'],
+            'tgl_rujukan' => ['nullable', 'date'],
+            'ppk_rujukan' => ['nullable', 'string', 'max:30'],
             'diag_awal' => ['nullable', 'string', 'max:30'],
             'kelas_rawat' => ['nullable', 'in:1,2,3'],
+            'kls_rawat_naik' => ['nullable', 'string', 'max:10'],
+            'tujuan_kunj' => ['nullable', 'in:0,1,2'],
+            'assesment_pel' => ['nullable', 'string', 'max:10'],
+            'no_surat_kontrol' => ['nullable', 'string', 'max:50'],
+            'laka_lantas' => ['nullable', 'in:0,1,2,3'],
+            'katarak' => ['nullable', 'in:0,1'],
             'catatan' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -53,6 +62,13 @@ class ClinicalBridgingController extends Controller
         if (! $res['ok']) {
             return back()->withErrors(['error' => $res['message']]);
         }
+
+        return back()->with('success', $res['message']);
+    }
+
+    public function syncAplicares(Request $request, ClinicalBridgingService $bridging): RedirectResponse
+    {
+        $res = $bridging->syncAplicaresBedAvailability($request->user());
 
         return back()->with('success', $res['message']);
     }

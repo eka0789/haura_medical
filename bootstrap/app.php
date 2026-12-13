@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveStaffAndPassword;
 use App\Http\Middleware\EnsureActiveSubscription;
 use App\Http\Middleware\EnsureClientApiKey;
 use App\Http\Middleware\EnsureKioskOrApiAuth;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleInertiaRequests::class,
+            EnsureActiveStaffAndPassword::class,
             SecurityHeadersMiddleware::class,
         ]);
 

@@ -5,6 +5,7 @@ import EmptyState from '@/Components/Simrs/EmptyState.vue';
 import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
 import ToastBanner from '@/Components/Simrs/ToastBanner.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
+import axios from 'axios';
 import { computed, ref } from 'vue';
 
 const props = defineProps({
@@ -66,6 +67,35 @@ const submitTriageUpdate = () => {
         onSuccess: () => { triageTarget.value = null; },
     });
 };
+
+// AI Triase & Skor NEWS2 EWS Helper
+const ewsVitals = ref({ bp_systolic: 110, heart_rate: 95, respiratory_rate: 20, temperature: 37.5, spo2: 96, avpu: 'A' });
+const aiTriageLoading = ref(false);
+const aiTriageResult = ref(null);
+const aiTriageError = ref('');
+
+const runAiTriage = async () => {
+    if (!form.chief_complaint.trim()) {
+        aiTriageError.value = 'Isi keluhan / kondisi masuk pasien terlebih dahulu untuk evaluasi AI Triase.';
+        return;
+    }
+    aiTriageLoading.value = true;
+    aiTriageError.value = '';
+    try {
+        const res = await axios.post('/simrs/ai/triage-ews', {
+            chief_complaint: form.chief_complaint,
+            vitals: ewsVitals.value,
+        });
+        aiTriageResult.value = res.data;
+        if (res.data?.data?.recommended_triage) {
+            form.triage_level = res.data.data.recommended_triage;
+        }
+    } catch (err) {
+        aiTriageError.value = err.response?.data?.message || 'Gagal menghitung rekomendasi AI Triase.';
+    } finally {
+        aiTriageLoading.value = false;
+    }
+};
 </script>
 
 <template>
@@ -121,9 +151,32 @@ const submitTriageUpdate = () => {
                         <input v-model="form.is_unidentified" type="checkbox" class="rounded text-rose-700" />
                         <span>Pasien Tanpa Identitas (Mr/Ms X)</span>
                     </label>
-                    <button type="submit" :disabled="form.processing" class="rounded-xl bg-rose-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-rose-800 transition disabled:opacity-50">
-                        {{ form.processing ? 'Mencatat...' : 'Catat & Layani Segera' }}
-                    </button>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" :disabled="aiTriageLoading" @click="runAiTriage" class="rounded-xl border border-slate-300 bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50">
+                            {{ aiTriageLoading ? 'Menilai EWS...' : 'AI Hitung EWS & Rekomendasi Triase' }}
+                        </button>
+                        <button type="submit" :disabled="form.processing" class="rounded-xl bg-rose-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-rose-800 transition disabled:opacity-50">
+                            {{ form.processing ? 'Mencatat...' : 'Catat & Layani Segera' }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-2.5 text-xs">
+                    <div class="font-bold text-slate-800">Parameter Cepat EWS Triase (Opsional untuk AI Screener)</div>
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 tabular-nums">
+                        <div><label class="block text-[10px] text-slate-500">Sistol</label><input v-model="ewsVitals.bp_systolic" type="number" class="hospital-input font-mono py-1" /></div>
+                        <div><label class="block text-[10px] text-slate-500">Nadi</label><input v-model="ewsVitals.heart_rate" type="number" class="hospital-input font-mono py-1" /></div>
+                        <div><label class="block text-[10px] text-slate-500">RR</label><input v-model="ewsVitals.respiratory_rate" type="number" class="hospital-input font-mono py-1" /></div>
+                        <div><label class="block text-[10px] text-slate-500">Suhu</label><input v-model="ewsVitals.temperature" type="number" step="0.1" class="hospital-input font-mono py-1" /></div>
+                        <div><label class="block text-[10px] text-slate-500">SpO2</label><input v-model="ewsVitals.spo2" type="number" class="hospital-input font-mono py-1" /></div>
+                        <div><label class="block text-[10px] text-slate-500">AVPU</label><select v-model="ewsVitals.avpu" class="hospital-input font-mono py-1"><option value="A">A (Sadar)</option><option value="V">V</option><option value="P">P</option><option value="U">U</option></select></div>
+                    </div>
+                    <div v-if="aiTriageError" class="text-rose-700 font-semibold">{{ aiTriageError }}</div>
+                    <div v-if="aiTriageResult" class="rounded-lg border border-teal-200 bg-white p-3 space-y-1">
+                        <div class="font-bold text-slate-900">Rekomendasi Triase: <span class="text-rose-700">{{ aiTriageResult.data.recommended_triage }}</span> &bull; Skor NEWS2: {{ aiTriageResult.data.ews_score }} ({{ aiTriageResult.data.ews_level }})</div>
+                        <div class="text-slate-700">Tindakan: {{ (aiTriageResult.data.immediate_actions || []).join(' | ') }}</div>
+                        <div class="text-[10px] text-slate-500">{{ aiTriageResult.disclaimer }}</div>
+                    </div>
                 </div>
             </form>
 

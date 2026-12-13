@@ -162,8 +162,34 @@ class InpatientService
                 throw new DomainException('Pasien sudah tidak berstatus ADMITTED.', 422);
             }
 
-            $visit = $lockedAdm->visit()->with('insurer', 'invoice')->first();
-            $invoice = $visit?->invoice;
+            $visit = $lockedAdm->visit()->with('insurer', 'invoice', 'patient')->first();
+            $room = $lockedAdm->room;
+
+            // Catch up any unbilled inpatient room days up to today before discharge settlement check
+            if ($visit && $room && (float) $room->daily_rate > 0 && $lockedAdm->last_room_billed_date) {
+                $today = now()->startOfDay();
+                $cursor = $lockedAdm->last_room_billed_date->copy()->startOfDay()->addDay();
+                $admittedDate = $lockedAdm->admitted_at ? $lockedAdm->admitted_at->copy()->startOfDay() : $today;
+                $invoiceForCatchup = $this->billing->ensureInvoiceForVisit($visit);
+
+                if (! in_array($invoiceForCatchup->status, ['PAID', 'VOID', 'REFUNDED'], true)) {
+                    while ($cursor->lessThanOrEqualTo($today)) {
+                        $dayNumber = $admittedDate->diffInDays($cursor) + 1;
+                        $this->billing->addItem($invoiceForCatchup, [
+                            'item_type' => 'ROOM',
+                            'reference_key' => "ROOM-DAY-{$lockedAdm->id}-{$cursor->format('Ymd')}",
+                            'description' => "Kamar {$room->name} ({$lockedAdm->care_class}) Hari Ke-{$dayNumber} ({$cursor->toDateString()})",
+                            'qty' => 1,
+                            'unit_price' => (float) $room->daily_rate,
+                        ], $actor);
+                        $lockedAdm->last_room_billed_date = $cursor->toDateString();
+                        $cursor->addDay();
+                    }
+                    $lockedAdm->save();
+                }
+            }
+
+            $invoice = $visit?->invoice?->fresh();
             $isBpjs = strtoupper((string) $visit?->insurer?->code) === 'BPJS';
             $remaining = $invoice
                 ? max(0, (float) $invoice->total_amount - (float) $invoice->paid_amount - (float) $invoice->deposit_amount)
@@ -178,9 +204,10 @@ class InpatientService
 
             $disposition = strtoupper((string) ($data['disposition'] ?? 'PULANG'));
             $admStatus = $disposition === 'MENINGGAL' ? 'DECEASED' : 'DISCHARGED';
+            $nextBedStatus = ! empty($data['require_cleaning']) ? 'CLEANING' : 'AVAILABLE';
 
             $bed = Bed::query()->whereKey($lockedAdm->bed_id)->lockForUpdate()->first();
-            $bed?->update(['status' => 'AVAILABLE']);
+            $bed?->update(['status' => $nextBedStatus]);
 
             $lockedAdm->update([
                 'status' => $admStatus,
@@ -204,11 +231,43 @@ class InpatientService
                 newValues: [
                     'status' => $admStatus,
                     'disposition' => $disposition,
+                    'bed_status' => $nextBedStatus,
                 ],
                 actor: $actor
             );
 
+            if ($visit) {
+                DB::afterCommit(function () use ($visit, $actor) {
+                    app(ClinicalBridgingService::class)->dispatchSatuSehatSync($visit, 'inpatient_discharged', $actor);
+                });
+            }
+
             return $lockedAdm->fresh(['visit', 'room', 'bed']);
+        });
+    }
+
+    public function markBedClean(Bed $bed, User $actor): Bed
+    {
+        return DB::transaction(function () use ($bed, $actor) {
+            $locked = Bed::query()->whereKey($bed->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== 'CLEANING') {
+                throw new DomainException("Tempat tidur {$locked->code} tidak berstatus CLEANING.", 422);
+            }
+
+            $locked->update(['status' => 'AVAILABLE']);
+
+            $this->audit->record(
+                action: 'simrs.inpatient.bed_cleaned',
+                module: 'inpatient',
+                auditableType: Bed::class,
+                auditableId: $locked->id,
+                oldValues: ['status' => 'CLEANING'],
+                newValues: ['status' => 'AVAILABLE'],
+                actor: $actor
+            );
+
+            return $locked->fresh('room');
         });
     }
 

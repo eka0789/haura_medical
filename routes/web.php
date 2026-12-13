@@ -2,17 +2,23 @@
 
 use App\Http\Controllers\Simrs\AkuntansiController;
 use App\Http\Controllers\Simrs\AuditTrailController;
+use App\Http\Controllers\Simrs\BedahKebidananController;
+use App\Http\Controllers\Simrs\CasemixController;
 use App\Http\Controllers\Simrs\ClinicalBridgingController;
 use App\Http\Controllers\Simrs\FarmasiController;
 use App\Http\Controllers\Simrs\IgdController;
 use App\Http\Controllers\Simrs\KasirController;
+use App\Http\Controllers\Simrs\LaporanSirsController;
 use App\Http\Controllers\Simrs\MasterDataController;
 use App\Http\Controllers\Simrs\PenunjangController;
 use App\Http\Controllers\Simrs\RawatInapController;
 use App\Http\Controllers\Simrs\RegistrasiController;
 use App\Http\Controllers\Simrs\RmeController;
+use App\Http\Controllers\Simrs\SimrsAiController;
 use App\Http\Controllers\Simrs\SimrsDashboardController;
 use App\Http\Controllers\Simrs\StaffManagementController;
+use App\Http\Controllers\Simrs\UnitKhususMutuController;
+use App\Http\Controllers\Web\AccountPasswordController;
 use App\Http\Controllers\Web\AdminAntrolMonitorController;
 use App\Http\Controllers\Web\AdminAuthController;
 use App\Http\Controllers\Web\AdminClientController;
@@ -28,6 +34,7 @@ use App\Http\Controllers\Web\ClientAuthController;
 use App\Http\Controllers\Web\ClientDashboardController;
 use App\Http\Controllers\Web\ClientPaymentProofController;
 use App\Http\Controllers\Web\DisplayAntreanController;
+use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\PaymentProofImageController;
 use App\Http\Controllers\Web\PoliPanggilController;
 use App\Http\Controllers\Web\PostmanCollectionController;
@@ -36,14 +43,7 @@ use App\Support\SystemVersion;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
-Route::get('/', function () {
-    return Inertia::render('Landing', [
-        'user' => auth()->user(),
-        'currentVersion' => SystemVersion::CURRENT_VERSION,
-        'releaseName' => SystemVersion::RELEASE_NAME,
-        'releases' => SystemVersion::releases(),
-    ]);
-})->name('landing');
+Route::get('/', [LandingController::class, 'index'])->name('landing');
 
 Route::get('/apm', [ApmKioskPageController::class, 'index'])->name('apm.kiosk');
 
@@ -80,6 +80,9 @@ Route::middleware('auth')->group(function () {
         ->name('client.payment-proofs.store');
     Route::get('/payment-proofs/{paymentProof}/image', PaymentProofImageController::class)
         ->name('payment-proofs.image');
+
+    Route::get('/account/password', [AccountPasswordController::class, 'edit'])->name('account.password.edit');
+    Route::post('/account/password', [AccountPasswordController::class, 'update'])->name('account.password.update');
 });
 
 Route::get('/error/{status}', function (int $status) {
@@ -221,6 +224,7 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
             Route::post('/rawat-inap/admit', [RawatInapController::class, 'admit'])->name('rawat-inap.admit');
             Route::post('/rawat-inap/{admission}/transfer-bed', [RawatInapController::class, 'transferBed'])->name('rawat-inap.transfer');
             Route::post('/rawat-inap/{admission}/discharge', [RawatInapController::class, 'discharge'])->name('rawat-inap.discharge');
+            Route::post('/rawat-inap/beds/{bed}/mark-clean', [RawatInapController::class, 'markBedClean'])->name('rawat-inap.beds.clean');
             Route::post('/rawat-inap/bill-daily', [RawatInapController::class, 'billDaily'])->name('rawat-inap.bill-daily');
         });
         Route::post('/rawat-inap/{admission}/cppt', [RawatInapController::class, 'storeCppt'])
@@ -258,6 +262,16 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
         Route::post('/bridging/visits/{visit}/sync-satusehat', [ClinicalBridgingController::class, 'syncSatuSehat'])
             ->middleware('permission:simrs.bridging.sync')
             ->name('bridging.satusehat.sync');
+        Route::post('/bridging/bpjs/sync-aplicares', [ClinicalBridgingController::class, 'syncAplicares'])
+            ->middleware('permission:simrs.bridging.sync')
+            ->name('bridging.aplicares.sync');
+
+        Route::get('/lookup/icd', [RmeController::class, 'lookupIcd'])
+            ->middleware('permission:simrs.rme.view|simrs.casemix.view|simrs.registrasi.view')
+            ->name('lookup.icd');
+        Route::get('/lookup/medicines', [RmeController::class, 'lookupMedicines'])
+            ->middleware('permission:simrs.rme.view|simrs.farmasi.view')
+            ->name('lookup.medicines');
 
         Route::get('/igd', [IgdController::class, 'index'])
             ->middleware('permission:simrs.igd.view')
@@ -298,6 +312,11 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
         Route::post('/farmasi/batch/{batch}/opname', [FarmasiController::class, 'opname'])
             ->middleware('permission:simrs.farmasi.stock')
             ->name('farmasi.opname');
+        Route::middleware('permission:simrs.farmasi.stock')->group(function () {
+            Route::post('/farmasi/transfer', [FarmasiController::class, 'transferStock'])->name('farmasi.transfer');
+            Route::post('/farmasi/purchase-orders', [FarmasiController::class, 'storePurchaseOrder'])->name('farmasi.po.store');
+            Route::post('/farmasi/purchase-orders/{po}/receive', [FarmasiController::class, 'receivePurchaseOrder'])->name('farmasi.po.receive');
+        });
 
         Route::get('/kasir', [KasirController::class, 'index'])
             ->middleware('permission:simrs.kasir.view')
@@ -335,6 +354,68 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
             Route::post('/staff/{user}/role', [StaffManagementController::class, 'updateRole'])->name('staff.role');
             Route::post('/staff/{user}/toggle-active', [StaffManagementController::class, 'toggleActive'])->name('staff.toggle-active');
             Route::post('/staff/{user}/reset-password', [StaffManagementController::class, 'resetPassword'])->name('staff.reset-password');
+        });
+
+        // Bedah Sentral (IBS) & Kebidanan (VK/PONEK)
+        Route::get('/bedah-kebidanan', [BedahKebidananController::class, 'index'])
+            ->middleware('permission:simrs.bedah.view')
+            ->name('bedah-kebidanan');
+        Route::middleware('permission:simrs.bedah.manage')->group(function () {
+            Route::post('/bedah-kebidanan/surgeries', [BedahKebidananController::class, 'scheduleSurgery'])->name('bedah.schedule');
+            Route::post('/bedah-kebidanan/surgeries/{surgery}/who-checklist', [BedahKebidananController::class, 'updateWhoChecklist'])->name('bedah.who');
+            Route::post('/bedah-kebidanan/surgeries/{surgery}/complete', [BedahKebidananController::class, 'completeSurgery'])->name('bedah.complete');
+            Route::post('/bedah-kebidanan/deliveries', [BedahKebidananController::class, 'recordDelivery'])->name('vk.delivery');
+        });
+
+        // Casemix & Grouper INA-CBGs / iDRG
+        Route::get('/casemix', [CasemixController::class, 'index'])
+            ->middleware('permission:simrs.casemix.view')
+            ->name('casemix');
+        Route::middleware('permission:simrs.casemix.manage')->group(function () {
+            Route::post('/casemix/visits/{visit}/group', [CasemixController::class, 'group'])->name('casemix.group');
+            Route::post('/casemix/claims/{claim}/transition', [CasemixController::class, 'transition'])->name('casemix.transition');
+        });
+
+        // Asesmen EWS/ICU, Dokumen Medis, Unit Khusus (HD/Rehab/BDRS/PA/Gizi/CSSD), Mutu STARKES & Kredensial
+        Route::get('/unit-khusus', [UnitKhususMutuController::class, 'index'])
+            ->middleware('permission:simrs.unit-khusus.view|simrs.mutu.view')
+            ->name('unit-khusus');
+        Route::post('/unit-khusus/assessments', [UnitKhususMutuController::class, 'storeAssessment'])
+            ->middleware('permission:simrs.unit-khusus.manage|simrs.rme.write')
+            ->name('unit-khusus.assessments.store');
+        Route::post('/unit-khusus/documents', [UnitKhususMutuController::class, 'issueDocument'])
+            ->middleware('permission:simrs.unit-khusus.manage|simrs.registrasi.manage|simrs.rme.write')
+            ->name('unit-khusus.documents.store');
+        Route::middleware('permission:simrs.unit-khusus.manage')->group(function () {
+            Route::post('/unit-khusus/records', [UnitKhususMutuController::class, 'storeSpecialtyRecord'])->name('unit-khusus.records.store');
+            Route::post('/unit-khusus/records/{record}/complete', [UnitKhususMutuController::class, 'completeSpecialtyRecord'])->name('unit-khusus.records.complete');
+        });
+        Route::middleware('permission:simrs.mutu.manage')->group(function () {
+            Route::post('/unit-khusus/quality-events', [UnitKhususMutuController::class, 'reportQualityEvent'])->name('unit-khusus.quality.store');
+            Route::post('/unit-khusus/quality-events/{event}/resolve', [UnitKhususMutuController::class, 'resolveQualityEvent'])->name('unit-khusus.quality.resolve');
+        });
+
+        // Pelaporan SIRS Online (RL 1-5) & Indikator RS
+        Route::get('/laporan-sirs', [LaporanSirsController::class, 'index'])
+            ->middleware('permission:simrs.sirs.view')
+            ->name('laporan-sirs');
+
+        // AI Clinical & Management Copilot (UU PDP De-identified Gateway)
+        Route::prefix('ai')->name('ai.')->middleware('throttle:ai')->group(function () {
+            Route::middleware('permission:simrs.ai.clinical')->group(function () {
+                Route::post('/visits/{visit}/soap-draft', [SimrsAiController::class, 'soapDraft'])->name('soap-draft');
+                Route::post('/visits/{visit}/discharge-resume', [SimrsAiController::class, 'dischargeResume'])->name('discharge-resume');
+                Route::post('/visits/{visit}/casemix-audit', [SimrsAiController::class, 'casemixAudit'])->name('casemix-audit');
+                Route::post('/visits/{visit}/cdss-safety', [SimrsAiController::class, 'cdssSafety'])->name('cdss-safety');
+                Route::post('/triage-ews', [SimrsAiController::class, 'triageEws'])->name('triage-ews');
+                Route::post('/logs/{log}/decision', [SimrsAiController::class, 'recordDecision'])->name('decision');
+            });
+            Route::post('/forecast-operations', [SimrsAiController::class, 'forecastOperations'])
+                ->middleware('permission:simrs.ai.clinical|simrs.ai.management|simrs.farmasi.view')
+                ->name('forecast');
+            Route::post('/executive-copilot', [SimrsAiController::class, 'executiveCopilot'])
+                ->middleware('permission:simrs.ai.management')
+                ->name('executive-copilot');
         });
     });
 
