@@ -32,9 +32,9 @@ Artisan::command('subscription:extend {email} {--months=1}', function (string $e
     return 0;
 })->purpose('Perpanjang masa aktif akses bulanan pengguna');
 
-Artisan::command('subscription:create {email} {--name=} {--password=password} {--months=1}', function (string $email) {
+Artisan::command('subscription:create {email} {--name=} {--password=} {--months=1}', function (string $email) {
     $name = $this->option('name') ?: explode('@', $email)[0];
-    $password = $this->option('password') ?: 'password';
+    $password = $this->option('password') ?: \Illuminate\Support\Str::password(16);
     $months = (int) $this->option('months') ?: 1;
 
     $user = User::firstOrCreate(
@@ -49,7 +49,7 @@ Artisan::command('subscription:create {email} {--name=} {--password=password} {-
     $newExpiry = $base->copy()->addMonths($months);
     $user->forceFill(['subscription_ends_at' => $newExpiry])->save();
 
-    $this->info("✓ Akun {$user->email} berhasil diaktifkan ({$months} bulan s/d {$newExpiry->format('Y-m-d H:i:s')}). Password: {$password}");
+    $this->info("✓ Akun {$user->email} berhasil diaktifkan ({$months} bulan s/d {$newExpiry->format('Y-m-d H:i:s')}).");
 
     return 0;
 })->purpose('Buat akun baru atau aktifkan akses langganan bulanan');

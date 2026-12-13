@@ -1,5 +1,9 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import ConfirmActionModal from '@/Components/Simrs/ConfirmActionModal.vue';
+import EmptyState from '@/Components/Simrs/EmptyState.vue';
+import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
+import ToastBanner from '@/Components/Simrs/ToastBanner.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -37,101 +41,290 @@ const searchPatients = () => {
 
 const filteredDoctors = computed(() => {
     if (!visitForm.poliklinik_id) return props.doctors;
-    const match = props.doctors.filter(d => d.poliklinik_id === Number(visitForm.poliklinik_id));
+    const match = props.doctors.filter((d) => d.poliklinik_id === Number(visitForm.poliklinik_id));
     return match.length ? match : props.doctors;
 });
+
+// Cancel Modal
+const cancelTarget = ref(null);
+const cancelling = ref(false);
+const confirmCancelVisit = (reason) => {
+    if (!cancelTarget.value) return;
+    cancelling.value = true;
+    router.post(`/simrs/registrasi/visit/${cancelTarget.value.id}/cancel`, { reason }, {
+        onFinish: () => {
+            cancelling.value = false;
+            cancelTarget.value = null;
+        },
+    });
+};
+
+// Transfer Poli Modal
+const transferTarget = ref(null);
+const transferForm = useForm({ poliklinik_id: props.polikliniks[0]?.id || '', doctor_id: '', reason: '' });
+const openTransferModal = (visit) => {
+    transferTarget.value = visit;
+    transferForm.poliklinik_id = visit.poliklinik?.id || props.polikliniks[0]?.id || '';
+    transferForm.doctor_id = visit.doctor?.id || '';
+    transferForm.reason = '';
+};
+const submitTransfer = () => {
+    if (!transferTarget.value) return;
+    transferForm.post(`/simrs/registrasi/visit/${transferTarget.value.id}/transfer-poli`, {
+        onSuccess: () => { transferTarget.value = null; transferForm.reset('reason'); },
+    });
+};
 </script>
 
 <template>
-    <Head title="Registrasi & Pendaftaran Pasien" />
-    <AdminLayout>
+    <Head title="Registrasi & Admisi Pasien" />
+    <AdminLayout
+        title="Registrasi & Admisi Pasien"
+        subtitle="Penerbitan Nomor Rekam Medis otomatis, pendaftaran kunjungan Rajal/Ranap/IGD, pindah poli, dan antrean."
+    >
         <div class="space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                    <h1 class="text-2xl font-bold text-slate-900">Registrasi &amp; Pendaftaran Pasien</h1>
-                    <p class="text-sm text-slate-600 mt-1">Pembuatan Nomor Rekam Medis otomatis, registrasi Rawat Jalan/Inap, validasi anti-duplikasi, dan penerbitan tagihan awal.</p>
+                    <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Loket Pendaftaran &amp; Encounter Pasien</h1>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Validasi anti-duplikasi kunjungan poli di hari yang sama serta penerbitan tagihan registrasi otomatis.</p>
                 </div>
                 <form @submit.prevent="searchPatients" class="flex gap-2">
-                    <input v-model="searchQuery" type="search" placeholder="Cari No. RM / NIK / Nama..." class="rounded-xl border border-slate-300 px-3 py-2 text-xs w-56" />
-                    <button type="submit" class="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">Cari</button>
+                    <label for="reg-search" class="sr-only">Cari pasien</label>
+                    <input id="reg-search" v-model="searchQuery" type="search" placeholder="Cari No. RM / NIK / Nama..." class="hospital-input w-56 sm:w-64" />
+                    <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 transition">Cari</button>
                 </form>
             </div>
 
-            <div v-if="flashSuccess" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900">{{ flashSuccess }}</div>
-            <div v-if="flashError" role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900">{{ flashError }}</div>
+            <ToastBanner :success="flashSuccess" :error="flashError" />
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <form @submit.prevent="patientForm.post('/simrs/registrasi/patient', { onSuccess: () => patientForm.reset('nik','bpjs_no','name','phone','address','allergies') })" class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-                    <h2 class="text-sm font-bold text-slate-900">1. Pendaftaran Pasien Baru</h2>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input v-model="patientForm.name" type="text" placeholder="Nama Lengkap Pasien *" required class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                        <input v-model="patientForm.nik" type="text" placeholder="NIK (opsional untuk IGD darurat)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
-                        <input v-model="patientForm.bpjs_no" type="text" placeholder="No. Kartu BPJS (opsional)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
-                        <input v-model="patientForm.birth_date" type="date" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                        <select v-model="patientForm.gender" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                            <option value="male">Laki-laki</option><option value="female">Perempuan</option><option value="unknown">Tidak Diketahui</option>
-                        </select>
-                        <input v-model="patientForm.phone" type="text" placeholder="No. HP / Telepon" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                <!-- 1. Pendaftaran Pasien Baru -->
+                <form @submit.prevent="patientForm.post('/simrs/registrasi/patient', { onSuccess: () => patientForm.reset('nik','bpjs_no','name','phone','address','allergies') })" class="hospital-card p-6 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <h2 class="text-sm font-bold text-slate-900">1. Pendaftaran Pasien Baru</h2>
+                        <span class="text-[11px] font-semibold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-md">Auto No. RM</span>
                     </div>
-                    <input v-model="patientForm.allergies" type="text" placeholder="Riwayat Alergi Obat (pisah koma, cth: penicillin, sulfa)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <input v-model="patientForm.address" type="text" placeholder="Alamat Domisili" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <button type="submit" :disabled="patientForm.processing" class="w-full rounded-xl bg-teal-800 py-2.5 text-xs font-bold text-white hover:bg-teal-900 cursor-pointer disabled:opacity-50">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="space-y-1">
+                            <label for="pat-name" class="block text-xs font-semibold text-slate-700">Nama Lengkap Pasien <span class="text-rose-600">*</span></label>
+                            <input id="pat-name" v-model="patientForm.name" type="text" required placeholder="cth: Siti Aminah" class="hospital-input" />
+                            <p v-if="patientForm.errors.name" class="text-[11px] text-rose-600">{{ patientForm.errors.name }}</p>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="pat-nik" class="block text-xs font-semibold text-slate-700">NIK (16 Digit)</label>
+                            <input id="pat-nik" v-model="patientForm.nik" type="text" placeholder="Opsional untuk IGD darurat" class="hospital-input font-mono" />
+                            <p v-if="patientForm.errors.nik" class="text-[11px] text-rose-600">{{ patientForm.errors.nik }}</p>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="pat-bpjs" class="block text-xs font-semibold text-slate-700">No. Kartu BPJS</label>
+                            <input id="pat-bpjs" v-model="patientForm.bpjs_no" type="text" placeholder="13 Digit (opsional)" class="hospital-input font-mono" />
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="pat-dob" class="block text-xs font-semibold text-slate-700">Tanggal Lahir</label>
+                            <input id="pat-dob" v-model="patientForm.birth_date" type="date" class="hospital-input" />
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="pat-gender" class="block text-xs font-semibold text-slate-700">Jenis Kelamin</label>
+                            <select id="pat-gender" v-model="patientForm.gender" class="hospital-input">
+                                <option value="male">Laki-laki</option>
+                                <option value="female">Perempuan</option>
+                                <option value="unknown">Tidak Diketahui</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="pat-phone" class="block text-xs font-semibold text-slate-700">No. HP / Telepon</label>
+                            <input id="pat-phone" v-model="patientForm.phone" type="text" placeholder="08xxxxxxxxxx" class="hospital-input" />
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="pat-allergy" class="block text-xs font-semibold text-slate-700">Riwayat Alergi Obat</label>
+                        <input id="pat-allergy" v-model="patientForm.allergies" type="text" placeholder="Pisahkan koma, cth: penicillin, sulfa" class="hospital-input" />
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="pat-address" class="block text-xs font-semibold text-slate-700">Alamat Domisili</label>
+                        <input id="pat-address" v-model="patientForm.address" type="text" placeholder="Alamat lengkap sesuai KTP/domisili" class="hospital-input" />
+                    </div>
+
+                    <button type="submit" :disabled="patientForm.processing" class="hospital-btn-primary w-full py-2.5">
                         {{ patientForm.processing ? 'Menyimpan...' : 'Simpan Pasien & Terbitkan No. RM' }}
                     </button>
                 </form>
 
-                <form @submit.prevent="visitForm.post('/simrs/registrasi/visit', { onSuccess: () => visitForm.reset('no_sep','chief_complaint') })" class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-                    <h2 class="text-sm font-bold text-slate-900">2. Registrasi Kunjungan (Encounter)</h2>
-                    <select v-model="visitForm.patient_id" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                        <option value="">-- Pilih Pasien --</option>
-                        <option v-for="p in patients" :key="p.id" :value="p.id">{{ p.medical_record_no }} &bull; {{ p.name }} ({{ p.nik || 'Tanpa NIK' }})</option>
-                    </select>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <select v-model="visitForm.visit_type" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">
-                            <option value="RAJAL">Rawat Jalan (Poliklinik)</option>
-                            <option value="RANAP">Rawat Inap (Langsung)</option>
-                            <option value="IGD">IGD / Darurat</option>
-                        </select>
-                        <select v-model="visitForm.insurer_id" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                            <option v-for="ins in insurers" :key="ins.id" :value="ins.id">{{ ins.name }}</option>
-                        </select>
-                        <select v-model="visitForm.poliklinik_id" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                            <option v-for="po in polikliniks" :key="po.id" :value="po.id">{{ po.name }}</option>
-                        </select>
-                        <select v-model="visitForm.doctor_id" class="rounded-lg border border-slate-300 px-3 py-2 text-xs">
-                            <option v-for="d in filteredDoctors" :key="d.id" :value="d.id">{{ d.name }}</option>
-                        </select>
+                <!-- 2. Registrasi Kunjungan -->
+                <form @submit.prevent="visitForm.post('/simrs/registrasi/visit', { onSuccess: () => visitForm.reset('no_sep','chief_complaint') })" class="hospital-card p-6 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <h2 class="text-sm font-bold text-slate-900">2. Registrasi Kunjungan (Encounter)</h2>
+                        <span class="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-md">Sync Antrean</span>
                     </div>
-                    <input v-model="visitForm.no_sep" type="text" placeholder="Nomor SEP (jika pasien BPJS)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono" />
-                    <input v-model="visitForm.chief_complaint" type="text" placeholder="Keluhan Utama Singkat" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <button type="submit" :disabled="visitForm.processing" class="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer disabled:opacity-50">
-                        {{ visitForm.processing ? 'Memproses...' : 'Daftarkan Kunjungan & Antrean' }}
+
+                    <div class="space-y-1">
+                        <label for="vis-patient" class="block text-xs font-semibold text-slate-700">Pilih Pasien <span class="text-rose-600">*</span></label>
+                        <select id="vis-patient" v-model="visitForm.patient_id" required class="hospital-input">
+                            <option value="">-- Pilih Pasien Terdaftar --</option>
+                            <option v-for="p in patients" :key="p.id" :value="p.id">{{ p.medical_record_no }} &bull; {{ p.name }} ({{ p.nik || 'Tanpa NIK' }})</option>
+                        </select>
+                        <p v-if="visitForm.errors.patient_id" class="text-[11px] text-rose-600">{{ visitForm.errors.patient_id }}</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="space-y-1">
+                            <label for="vis-type" class="block text-xs font-semibold text-slate-700">Instalasi Layanan</label>
+                            <select id="vis-type" v-model="visitForm.visit_type" class="hospital-input font-semibold">
+                                <option value="RAJAL">Rawat Jalan (Poliklinik)</option>
+                                <option value="RANAP">Rawat Inap (Langsung)</option>
+                                <option value="IGD">IGD / Darurat</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="vis-insurer" class="block text-xs font-semibold text-slate-700">Penjamin / Cara Bayar</label>
+                            <select id="vis-insurer" v-model="visitForm.insurer_id" class="hospital-input">
+                                <option v-for="ins in insurers" :key="ins.id" :value="ins.id">{{ ins.name }}</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="vis-poli" class="block text-xs font-semibold text-slate-700">Poliklinik Tujuan</label>
+                            <select id="vis-poli" v-model="visitForm.poliklinik_id" class="hospital-input">
+                                <option v-for="po in polikliniks" :key="po.id" :value="po.id">{{ po.name }}</option>
+                            </select>
+                        </div>
+
+                        <div class="space-y-1">
+                            <label for="vis-doc" class="block text-xs font-semibold text-slate-700">Dokter DPJP</label>
+                            <select id="vis-doc" v-model="visitForm.doctor_id" class="hospital-input">
+                                <option v-for="d in filteredDoctors" :key="d.id" :value="d.id">{{ d.name }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="vis-sep" class="block text-xs font-semibold text-slate-700">Nomor SEP BPJS (Opsional)</label>
+                        <input id="vis-sep" v-model="visitForm.no_sep" type="text" placeholder="cth: 0112R001..." class="hospital-input font-mono" />
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="vis-complaint" class="block text-xs font-semibold text-slate-700">Keluhan Utama</label>
+                        <input id="vis-complaint" v-model="visitForm.chief_complaint" type="text" placeholder="Keluhan singkat saat datang" class="hospital-input" />
+                    </div>
+
+                    <button type="submit" :disabled="visitForm.processing" class="w-full rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition disabled:opacity-50">
+                        {{ visitForm.processing ? 'Memproses...' : 'Daftarkan Kunjungan & Terbitkan Antrean' }}
                     </button>
                 </form>
             </div>
 
-            <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">Daftar Kunjungan Terakhir</div>
-                <div v-if="visits.length === 0" class="p-8 text-center text-xs text-slate-500">Belum ada data kunjungan terdaftar.</div>
+            <!-- Visits Table -->
+            <div class="hospital-card overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-900">Daftar Kunjungan Terakhir</h2>
+                    <span class="text-xs text-slate-500">{{ visits.length }} kunjungan ditampilkan</span>
+                </div>
+                <EmptyState v-if="visits.length === 0" title="Belum ada kunjungan terdaftar" description="Daftarkan pasien lalu buat kunjungan baru di atas." />
                 <div v-else class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
-                        <thead class="bg-slate-50 font-bold text-slate-600 uppercase"><tr><th class="px-4 py-3 text-left">Kunjungan</th><th class="px-4 py-3 text-left">Pasien / RM</th><th class="px-4 py-3 text-left">Antrean</th><th class="px-4 py-3 text-left">Penjamin</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+                        <thead class="bg-slate-50 font-bold text-slate-600 uppercase">
+                            <tr>
+                                <th class="px-4 py-3 text-left">Kunjungan</th>
+                                <th class="px-4 py-3 text-left">Pasien / RM</th>
+                                <th class="px-4 py-3 text-left">Antrean</th>
+                                <th class="px-4 py-3 text-left">Penjamin</th>
+                                <th class="px-4 py-3 text-left">Status</th>
+                                <th class="px-4 py-3 text-right">Aksi</th>
+                            </tr>
+                        </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="v in visits" :key="v.id">
-                                <td class="px-4 py-2.5 font-mono font-bold">{{ v.visit_no }} <div class="text-[10px] text-slate-500">{{ v.visit_type }} &bull; {{ v.poliklinik?.name || '-' }}</div></td>
-                                <td class="px-4 py-2.5 font-semibold">{{ v.patient?.name }} <div class="text-[10px] font-mono text-slate-500">{{ v.patient?.medical_record_no }}</div></td>
-                                <td class="px-4 py-2.5 font-mono font-bold text-teal-800">{{ v.queue_no || '-' }}</td>
-                                <td class="px-4 py-2.5">{{ v.insurer?.name || 'Umum' }}</td>
-                                <td class="px-4 py-2.5"><span class="rounded bg-slate-100 px-2 py-0.5 font-bold">{{ v.status }}</span></td>
-                                <td class="px-4 py-2.5 text-right space-x-2">
-                                    <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-800 font-bold hover:underline">RME</Link>
-                                    <button v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'" type="button" @click="router.post(`/simrs/registrasi/visit/${v.id}/cancel`, { reason: 'Dibatalkan petugas pendaftaran' })" class="text-rose-700 font-bold hover:underline cursor-pointer">Batalkan</button>
+                            <tr v-for="v in visits" :key="v.id" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 font-mono font-bold whitespace-nowrap">
+                                    {{ v.visit_no }}
+                                    <div class="text-[10px] font-sans font-normal text-slate-500">{{ v.visit_type }} &bull; {{ v.poliklinik?.name || '-' }}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="font-semibold text-slate-900">{{ v.patient?.name }}</div>
+                                    <div class="text-[10px] font-mono text-slate-500">{{ v.patient?.medical_record_no }}</div>
+                                </td>
+                                <td class="px-4 py-3 font-mono font-bold text-teal-800 whitespace-nowrap">{{ v.queue_no || '-' }}</td>
+                                <td class="px-4 py-3">{{ v.insurer?.name || 'Umum' }}</td>
+                                <td class="px-4 py-3"><StatusBadge :status="v.status" /></td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
+                                    <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-700 font-bold hover:underline">RME</Link>
+                                    <button
+                                        v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'"
+                                        type="button"
+                                        @click="openTransferModal(v)"
+                                        class="text-sky-700 font-bold hover:underline"
+                                    >
+                                        Pindah Poli
+                                    </button>
+                                    <button
+                                        v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'"
+                                        type="button"
+                                        @click="cancelTarget = v"
+                                        class="text-rose-700 font-bold hover:underline"
+                                    >
+                                        Batalkan
+                                    </button>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
+
+            <!-- Cancel Visit Modal -->
+            <ConfirmActionModal
+                :open="Boolean(cancelTarget)"
+                :title="`Batalkan Kunjungan ${cancelTarget?.visit_no || ''}`"
+                :description="`Pasien: ${cancelTarget?.patient?.name || '-'}. Tagihan terbuka yang belum dibayar akan otomatis di-VOID.`"
+                confirm-label="Konfirmasi Pembatalan"
+                variant="rose"
+                require-reason
+                reason-label="Alasan Pembatalan Resmi"
+                reason-placeholder="Contoh: Pasien membatalkan pemeriksaan / pindah faskes"
+                :processing="cancelling"
+                @close="cancelTarget = null"
+                @confirm="confirmCancelVisit"
+            />
+
+            <!-- Transfer Poli Modal -->
+            <ConfirmActionModal
+                :open="Boolean(transferTarget)"
+                :title="`Pindah Poliklinik — ${transferTarget?.patient?.name || ''}`"
+                :description="`Kunjungan ${transferTarget?.visit_no || ''}. Pilih poliklinik & dokter tujuan yang baru.`"
+                confirm-label="Simpan Perpindahan Poli"
+                variant="teal"
+                :processing="transferForm.processing"
+                @close="transferTarget = null"
+                @confirm="submitTransfer"
+            >
+                <div class="space-y-3">
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-700">Poliklinik Baru</label>
+                        <select v-model="transferForm.poliklinik_id" required class="hospital-input">
+                            <option v-for="po in polikliniks" :key="po.id" :value="po.id">{{ po.name }}</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-700">Dokter DPJP Baru</label>
+                        <select v-model="transferForm.doctor_id" class="hospital-input">
+                            <option value="">-- Pertahankan / Pilih Dokter --</option>
+                            <option v-for="d in doctors" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-700">Alasan Pindah Poli <span class="text-rose-600">*</span></label>
+                        <input v-model="transferForm.reason" type="text" required placeholder="Alasan rujuk internal antar poli" class="hospital-input" />
+                    </div>
+                </div>
+            </ConfirmActionModal>
         </div>
     </AdminLayout>
 </template>

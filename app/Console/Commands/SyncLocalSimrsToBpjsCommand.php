@@ -94,6 +94,24 @@ class SyncLocalSimrsToBpjsCommand extends Command
                     continue;
                 }
 
+                $existingFailed = IntegrationSyncLog::query()
+                    ->where('target', 'BPJS_ANTROL')
+                    ->where('resource_type', "Task-{$taskId}")
+                    ->where('local_reference_type', Antrean::class)
+                    ->where('local_reference_id', (string) $antrean->id)
+                    ->where('status', 'failed')
+                    ->first();
+
+                if ($existingFailed) {
+                    if ($existingFailed->attempts >= 5) {
+                        continue;
+                    }
+                    $backoffMinutes = min(60, 2 ** max(0, $existingFailed->attempts - 1));
+                    if (! app()->runningUnitTests() && $existingFailed->last_attempted_at && $existingFailed->last_attempted_at->gt(now()->subMinutes($backoffMinutes))) {
+                        continue;
+                    }
+                }
+
                 try {
                     $success = $antrianService->updateWaktuAntrean(
                         kodeBooking: $antrean->kode_booking,
@@ -109,21 +127,68 @@ class SyncLocalSimrsToBpjsCommand extends Command
                     if ($success || in_array((int) $code, [200, 201], true)) {
                         $syncedTasks[] = $taskId;
                         $antrean->update(['synced_tasks' => array_values(array_unique($syncedTasks))]);
-                        IntegrationSyncLog::create([
-                            'target' => 'BPJS_ANTROL',
-                            'resource_type' => "Task-{$taskId}",
-                            'local_reference_type' => Antrean::class,
-                            'local_reference_id' => (string) $antrean->id,
-                            'external_id' => $antrean->kode_booking,
-                            'status' => 'success',
-                            'attempts' => 1,
-                            'http_status' => 200,
-                            'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
-                            'last_attempted_at' => now(),
-                            'synced_at' => now(),
-                        ]);
+                        if ($existingFailed) {
+                            $existingFailed->update([
+                                'status' => 'reconciled',
+                                'attempts' => $existingFailed->attempts + 1,
+                                'http_status' => 200,
+                                'error_message' => null,
+                                'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
+                                'last_attempted_at' => now(),
+                                'synced_at' => now(),
+                            ]);
+                        } else {
+                            IntegrationSyncLog::create([
+                                'target' => 'BPJS_ANTROL',
+                                'resource_type' => "Task-{$taskId}",
+                                'local_reference_type' => Antrean::class,
+                                'local_reference_id' => (string) $antrean->id,
+                                'external_id' => $antrean->kode_booking,
+                                'status' => 'success',
+                                'attempts' => 1,
+                                'http_status' => 200,
+                                'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
+                                'last_attempted_at' => now(),
+                                'synced_at' => now(),
+                            ]);
+                        }
                         $this->line(" <fg=green>✓</> Booking: <fg=cyan>{$antrean->kode_booking}</> | Task {$taskId} terkirim ke BPJS. [{$code} - {$message}]");
                         $totalTasksUpdated++;
+                    } else {
+                        if ($existingFailed) {
+                            $existingFailed->update([
+                                'attempts' => $existingFailed->attempts + 1,
+                                'http_status' => 422,
+                                'error_message' => "{$code} - {$message}",
+                                'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
+                                'last_attempted_at' => now(),
+                            ]);
+                        } else {
+                            IntegrationSyncLog::create([
+                                'target' => 'BPJS_ANTROL',
+                                'resource_type' => "Task-{$taskId}",
+                                'local_reference_type' => Antrean::class,
+                                'local_reference_id' => (string) $antrean->id,
+                                'external_id' => $antrean->kode_booking,
+                                'status' => 'failed',
+                                'attempts' => 1,
+                                'http_status' => 422,
+                                'error_message' => "{$code} - {$message}",
+                                'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
+                                'last_attempted_at' => now(),
+                            ]);
+                        }
+                        $this->line(" <fg=yellow>!</> Booking: <fg=cyan>{$antrean->kode_booking}</> | Task {$taskId}: [{$code} - {$message}]");
+                    }
+                } catch (Throwable $e) {
+                    if ($existingFailed) {
+                        $existingFailed->update([
+                            'attempts' => $existingFailed->attempts + 1,
+                            'http_status' => 500,
+                            'error_message' => $e->getMessage(),
+                            'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
+                            'last_attempted_at' => now(),
+                        ]);
                     } else {
                         IntegrationSyncLog::create([
                             'target' => 'BPJS_ANTROL',
@@ -133,27 +198,12 @@ class SyncLocalSimrsToBpjsCommand extends Command
                             'external_id' => $antrean->kode_booking,
                             'status' => 'failed',
                             'attempts' => 1,
-                            'http_status' => 422,
-                            'error_message' => "{$code} - {$message}",
+                            'http_status' => 500,
+                            'error_message' => $e->getMessage(),
                             'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
                             'last_attempted_at' => now(),
                         ]);
-                        $this->line(" <fg=yellow>!</> Booking: <fg=cyan>{$antrean->kode_booking}</> | Task {$taskId}: [{$code} - {$message}]");
                     }
-                } catch (Throwable $e) {
-                    IntegrationSyncLog::create([
-                        'target' => 'BPJS_ANTROL',
-                        'resource_type' => "Task-{$taskId}",
-                        'local_reference_type' => Antrean::class,
-                        'local_reference_id' => (string) $antrean->id,
-                        'external_id' => $antrean->kode_booking,
-                        'status' => 'failed',
-                        'attempts' => 1,
-                        'http_status' => 500,
-                        'error_message' => $e->getMessage(),
-                        'payload_summary' => ['taskid' => $taskId, 'waktu' => (int) $waktuMs],
-                        'last_attempted_at' => now(),
-                    ]);
                     $this->error(" ✗ Gagal kirim Task {$taskId} untuk {$antrean->kode_booking}: ".$e->getMessage());
                 }
             }

@@ -17,15 +17,18 @@ class EnsureClientApiKey
     {
         $startTime = microtime(true);
         $rawToken = $request->bearerToken() ?: $request->header('X-API-KEY');
-        $user = $request->user();
+        $user = null;
 
-        // If not already authenticated via session, authenticate via Sanctum token
-        if (! $user && $rawToken) {
+        // If a Bearer / X-API-KEY token is supplied, it strictly governs authentication.
+        if ($rawToken) {
             $accessToken = self::resolveToken($request);
             if ($accessToken && $accessToken->tokenable) {
                 $user = $accessToken->tokenable;
                 $request->setUserResolver(fn () => $user);
+                auth()->setUser($user);
             }
+        } else {
+            $user = $request->user();
         }
 
         // If still no authenticated user/token (fail-closed in all environments including tests)
@@ -152,10 +155,31 @@ class EnsureClientApiKey
     {
         if (! $request->attributes->has('api_access_token')) {
             $rawToken = $request->bearerToken() ?: $request->header('X-API-KEY');
-            $request->attributes->set('api_access_token', $rawToken ? PersonalAccessToken::findToken($rawToken) : null);
+            $token = $rawToken ? PersonalAccessToken::findToken($rawToken) : null;
+            $request->attributes->set('api_access_token', self::isTokenValid($token) ? $token : null);
         }
 
         return $request->attributes->get('api_access_token');
+    }
+
+    public static function isTokenValid(?PersonalAccessToken $token): bool
+    {
+        if (! $token) {
+            return false;
+        }
+
+        if ($token->expires_at && $token->expires_at->isPast()) {
+            return false;
+        }
+
+        $expiration = config('sanctum.expiration');
+        if (is_numeric($expiration) && (int) $expiration > 0 && $token->created_at) {
+            if ($token->created_at->lte(now()->subMinutes((int) $expiration))) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private function appIsProductionOverride(): bool

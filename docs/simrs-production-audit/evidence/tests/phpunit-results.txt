@@ -1,0 +1,40 @@
+﻿  âœ“ guest can access landing page                                                                                0.10s  
+  âœ“ robots txt and sitemap are accessible for crawlers                                                           0.09s  
+  âœ“ landing has absolute og image for link previews                                                              0.09s  
+  âœ“ favicon set is linked and not empty                                                                          0.09s  
+  âœ“ seo static files do not shadow dynamic routes                                                                0.08s  
+  âœ“ landing has single meta description and price follows settings                                               0.11s  
+
+   PASS  Tests\Feature\Web\LoginPageNoDefaultCredentialsTest
+  âœ“ login page does not expose default superadmin credentials                                                    0.11s  
+  âœ“ frontend bundle sources do not contain default admin email                                                   0.12s  
+
+   PASS  Tests\Feature\Web\PaymentProofTest
+  âœ“ guest cannot upload payment proof                                                                            0.77s  
+  âœ“ client can upload valid image payment proof                                                                  0.86s  
+  âœ“ client strictly cannot upload non image files                                                                0.94s  
+  âœ“ admin can upload manual payment proof with auto approve                                                      1.05s  
+  âœ“ admin strictly cannot upload non image files                                                                 0.96s  
+  âœ“ admin can approve pending payment proof                                                                      0.95s  
+  âœ“ admin can reject payment proof                                                                               0.80s  
+  âœ“ admin can delete payment proof                                                                               0.86s  
+  âœ“ proof url points to protected route not public storage                                                       0.76s  
+  âœ“ owner can view own payment proof                                                                             0.84s  
+  âœ“ superadmin can view any payment proof                                                                        0.91s  
+  âœ“ other client cannot view payment proof                                                                       0.78s  
+  âœ“ guest cannot view payment proof                                                                              0.71s  
+
+   PASS  Tests\Feature\Web\PostmanCollectionTest
+  âœ“ every exported request matches a non fallback backend route                                                  0.35s  
+  âœ“ examples use backend query contract and nested json                                                          0.32s  
+  âœ“ download and static file match generator without credentials                                                 0.94s  
+
+   PASS  Tests\Feature\Web\SecurityRateLimiterTest
+  âœ“ login route is throttled after too many attempts                                                             1.89s  
+  âœ“ register route is throttled after too many attempts                                                          0.66s  
+  âœ“ demo login is throttled                                                                                      0.66s  
+  âœ“ api v1 has rate limit headers                                                                                0.62s  
+
+  Tests:    178 passed (1469 assertions)
+  Duration: 114.22s
+

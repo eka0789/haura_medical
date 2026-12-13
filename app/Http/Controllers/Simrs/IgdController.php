@@ -12,6 +12,7 @@ use App\Services\Simrs\PatientRegistrationService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -72,11 +73,25 @@ class IgdController extends Controller
             'disposition' => ['nullable', 'in:PULANG,RAWAT_INAP,RUJUK,MENINGGAL'],
         ]);
 
-        $old = ['triage_level' => $visit->triage_level, 'status' => $visit->status];
-        $visit->update($validated + ($validated['status'] === 'COMPLETED' ? ['completed_at' => now()] : []));
+        try {
+            $old = DB::transaction(function () use ($visit, $validated) {
+                $locked = Visit::query()->whereKey($visit->id)->lockForUpdate()->firstOrFail();
 
-        AuditTrailService::record('simrs.igd.triage_updated', 'igd', Visit::class, $visit->id, $old, $validated, null, $request);
+                if ($locked->status === 'CANCELLED') {
+                    throw new DomainException('Kunjungan IGD yang dibatalkan tidak dapat diperbarui.', 422);
+                }
 
-        return back()->with('success', "Status & triase IGD {$visit->visit_no} diperbarui.");
+                $oldState = ['triage_level' => $locked->triage_level, 'status' => $locked->status];
+                $locked->update($validated + ($validated['status'] === 'COMPLETED' ? ['completed_at' => now()] : []));
+
+                return $oldState;
+            });
+
+            AuditTrailService::record('simrs.igd.triage_updated', 'igd', Visit::class, $visit->id, $old, $validated, null, $request);
+
+            return back()->with('success', "Status & triase IGD {$visit->visit_no} diperbarui.");
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 }

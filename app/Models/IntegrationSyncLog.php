@@ -17,8 +17,13 @@ class IntegrationSyncLog extends Model
         'http_status',
         'error_message',
         'payload_summary',
+        'retry_payload',
         'last_attempted_at',
         'synced_at',
+    ];
+
+    protected $hidden = [
+        'retry_payload',
     ];
 
     protected function casts(): array
@@ -27,6 +32,7 @@ class IntegrationSyncLog extends Model
             'attempts' => 'integer',
             'http_status' => 'integer',
             'payload_summary' => 'array',
+            'retry_payload' => 'encrypted:array',
             'last_attempted_at' => 'datetime',
             'synced_at' => 'datetime',
         ];

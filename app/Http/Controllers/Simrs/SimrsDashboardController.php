@@ -11,16 +11,20 @@ use App\Models\Simrs\Prescription;
 use App\Models\Simrs\Visit;
 use App\Services\Simrs\AccountingService;
 use App\Services\Simrs\PharmacyService;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class SimrsDashboardController extends Controller
 {
-    public function index(PharmacyService $pharmacy, AccountingService $accounting): Response
+    public function index(Request $request, PharmacyService $pharmacy, AccountingService $accounting): Response
     {
         $today = now()->toDateString();
         $alerts = $pharmacy->alerts();
-        $finance = $accounting->reports(now()->startOfMonth()->toDateString(), $today);
+        $canViewRevenue = $request->user()?->can('simrs.akuntansi.view') ?? false;
+        $finance = $canViewRevenue
+            ? $accounting->reports(now()->startOfMonth()->toDateString(), $today)
+            : null;
 
         return Inertia::render('Simrs/Dashboard', [
             'stats' => [
@@ -31,7 +35,7 @@ class SimrsDashboardController extends Controller
                 'beds_total' => Bed::where('is_active', true)->count(),
                 'prescriptions_pending' => Prescription::where('status', 'ORDERED')->count(),
                 'unpaid_invoices' => Invoice::whereIn('status', ['OPEN', 'PARTIAL'])->count(),
-                'revenue_month' => $finance['income_statement']['total_revenue'],
+                'revenue_month' => $finance ? $finance['income_statement']['total_revenue'] : null,
                 'sync_failed' => IntegrationSyncLog::where('status', 'failed')->count(),
             ],
             'recentVisits' => Visit::with(['patient:id,medical_record_no,name', 'poliklinik:id,name', 'doctor:id,name'])

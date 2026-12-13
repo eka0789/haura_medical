@@ -2,6 +2,7 @@
 
 namespace App\Services\Simrs;
 
+use App\Models\Simrs\InvoiceItem;
 use App\Models\Simrs\Medicine;
 use App\Models\Simrs\MedicineBatch;
 use App\Models\Simrs\Prescription;
@@ -19,6 +20,7 @@ class PharmacyService
         private readonly BillingService $billing,
         private readonly AccountingService $accounting,
         private readonly AuditTrailService $audit,
+        private readonly DocumentNumberService $numbers,
     ) {}
 
     public function receiveStock(array $data, User $actor): MedicineBatch
@@ -126,15 +128,17 @@ class PharmacyService
             }
 
             $prefix = 'RX-'.now()->format('Ymd').'-';
-            $lastNo = Prescription::query()
-                ->where('prescription_no', 'like', $prefix.'%')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->value('prescription_no');
-            $nextSeq = $lastNo ? ((int) substr($lastNo, -4)) + 1 : 1;
+            $prescriptionNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $lastNo = Prescription::query()
+                    ->where('prescription_no', 'like', $prefix.'%')
+                    ->orderByDesc('id')
+                    ->value('prescription_no');
+
+                return DocumentNumberService::extractTrailingNumber($lastNo, $prefix);
+            });
 
             $prescription = Prescription::create([
-                'prescription_no' => $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT),
+                'prescription_no' => $prescriptionNo,
                 'visit_id' => $visit->id,
                 'patient_id' => $visit->patient_id,
                 'doctor_id' => $visit->doctor_id,
@@ -283,39 +287,106 @@ class PharmacyService
     public function returnDispensed(Prescription $prescription, string $reason, User $actor, string $warehouse = 'DEPO_FARMASI'): Prescription
     {
         return DB::transaction(function () use ($prescription, $reason, $actor, $warehouse) {
-            $locked = Prescription::query()->with('items.medicine')->whereKey($prescription->id)->lockForUpdate()->firstOrFail();
+            $locked = Prescription::query()->with('items.medicine', 'visit.invoice')->whereKey($prescription->id)->lockForUpdate()->firstOrFail();
             if ($locked->status !== 'DISPENSED') {
                 throw new DomainException('Hanya resep berstatus DISPENSED yang dapat diretur.', 422);
             }
 
-            foreach ($locked->items as $item) {
-                $qty = (int) $item->dispensed_qty;
-                if ($qty <= 0) {
-                    continue;
-                }
-                $batch = MedicineBatch::query()
-                    ->where('medicine_id', $item->medicine_id)
-                    ->where('warehouse', strtoupper($warehouse))
-                    ->orderByDesc('expired_date')
-                    ->lockForUpdate()
-                    ->first();
+            $dispenseMovements = StockMovement::query()
+                ->where('reference_type', Prescription::class)
+                ->where('reference_id', $locked->id)
+                ->where('movement_type', 'DISPENSE')
+                ->orderBy('id')
+                ->get();
 
-                if ($batch) {
+            $reversedCogs = 0.0;
+
+            if ($dispenseMovements->isNotEmpty()) {
+                foreach ($dispenseMovements as $mv) {
+                    $qty = abs((int) $mv->qty_delta);
+                    if ($qty <= 0) {
+                        continue;
+                    }
+                    $batch = MedicineBatch::query()->whereKey($mv->medicine_batch_id)->lockForUpdate()->first();
+                    if (! $batch) {
+                        continue;
+                    }
                     $batch->stock_qty += $qty;
                     $batch->save();
 
+                    $reversedCogs += round($qty * (float) $batch->cost_price, 2);
+
                     StockMovement::create([
-                        'medicine_id' => $item->medicine_id,
+                        'medicine_id' => $mv->medicine_id,
                         'medicine_batch_id' => $batch->id,
                         'movement_type' => 'RETURN',
                         'qty_delta' => $qty,
                         'balance_after' => $batch->stock_qty,
                         'reference_type' => Prescription::class,
                         'reference_id' => $locked->id,
-                        'notes' => "Retur resep {$locked->prescription_no}: {$reason}",
+                        'notes' => "Retur resep {$locked->prescription_no} ke batch {$batch->batch_no}: {$reason}",
                         'user_id' => $actor->id,
                         'created_at' => now(),
                     ]);
+                }
+            } else {
+                foreach ($locked->items as $item) {
+                    $qty = (int) $item->dispensed_qty;
+                    if ($qty <= 0) {
+                        continue;
+                    }
+                    $batch = MedicineBatch::query()
+                        ->where('medicine_id', $item->medicine_id)
+                        ->where('warehouse', strtoupper($warehouse))
+                        ->orderByDesc('expired_date')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($batch) {
+                        $batch->stock_qty += $qty;
+                        $batch->save();
+                        $reversedCogs += round($qty * (float) $batch->cost_price, 2);
+
+                        StockMovement::create([
+                            'medicine_id' => $item->medicine_id,
+                            'medicine_batch_id' => $batch->id,
+                            'movement_type' => 'RETURN',
+                            'qty_delta' => $qty,
+                            'balance_after' => $batch->stock_qty,
+                            'reference_type' => Prescription::class,
+                            'reference_id' => $locked->id,
+                            'notes' => "Retur resep {$locked->prescription_no}: {$reason}",
+                            'user_id' => $actor->id,
+                            'created_at' => now(),
+                        ]);
+                    }
+                }
+            }
+
+            $reversedCogs = round($reversedCogs, 2);
+            if ($reversedCogs > 0) {
+                $this->accounting->postJournal([
+                    'journal_date' => now()->toDateString(),
+                    'reference_type' => 'App\\Models\\Simrs\\PrescriptionReturn',
+                    'reference_id' => $locked->id,
+                    'description' => "Reversal HPP Retur Obat Resep {$locked->prescription_no}",
+                    'prevent_duplicate' => true,
+                ], [
+                    ['account_code' => '1104', 'debit' => $reversedCogs, 'credit' => 0],
+                    ['account_code' => '5101', 'debit' => 0, 'credit' => $reversedCogs],
+                ], $actor);
+            }
+
+            // Credit/remove medicine items from open invoice so patient is not billed for returned drugs
+            $invoice = $locked->visit?->invoice;
+            if ($invoice && in_array($invoice->status, ['OPEN', 'PARTIAL'], true)) {
+                $removed = InvoiceItem::query()
+                    ->where('invoice_id', $invoice->id)
+                    ->where('reference_key', 'like', 'RX-'.$locked->id.'-%')
+                    ->delete();
+
+                if ($removed > 0) {
+                    $this->billing->recalculateInvoice($invoice, $actor);
                 }
             }
 
@@ -326,12 +397,12 @@ class PharmacyService
                 module: 'pharmacy',
                 auditableType: Prescription::class,
                 auditableId: $locked->id,
-                newValues: ['status' => 'RETURNED'],
+                newValues: ['status' => 'RETURNED', 'reversed_cogs' => $reversedCogs],
                 reason: $reason,
                 actor: $actor
             );
 
-            return $locked->fresh(['items.medicine']);
+            return $locked->fresh(['items.medicine', 'visit.invoice']);
         });
     }
 
@@ -342,12 +413,12 @@ class PharmacyService
         }
 
         return DB::transaction(function () use ($batchId, $actualQty, $notes, $actor) {
-            $batch = MedicineBatch::query()->whereKey($batchId)->lockForUpdate()->firstOrFail();
+            $batch = MedicineBatch::query()->with('medicine')->whereKey($batchId)->lockForUpdate()->firstOrFail();
             $delta = $actualQty - (int) $batch->stock_qty;
             $batch->stock_qty = $actualQty;
             $batch->save();
 
-            StockMovement::create([
+            $movement = StockMovement::create([
                 'medicine_id' => $batch->medicine_id,
                 'medicine_batch_id' => $batch->id,
                 'movement_type' => 'OPNAME',
@@ -360,12 +431,33 @@ class PharmacyService
                 'created_at' => now(),
             ]);
 
+            $varianceValue = round(abs($delta) * (float) $batch->cost_price, 2);
+            if ($delta !== 0 && $varianceValue > 0) {
+                $lines = $delta > 0
+                    ? [
+                        ['account_code' => '1104', 'debit' => $varianceValue, 'credit' => 0],
+                        ['account_code' => '5101', 'debit' => 0, 'credit' => $varianceValue],
+                    ]
+                    : [
+                        ['account_code' => '5101', 'debit' => $varianceValue, 'credit' => 0],
+                        ['account_code' => '1104', 'debit' => 0, 'credit' => $varianceValue],
+                    ];
+
+                $this->accounting->postJournal([
+                    'journal_date' => now()->toDateString(),
+                    'reference_type' => StockMovement::class,
+                    'reference_id' => $movement->id,
+                    'description' => "Penyesuaian Stok Opname {$batch->medicine->name} ({$batch->batch_no})",
+                    'prevent_duplicate' => true,
+                ], $lines, $actor);
+            }
+
             $this->audit->record(
                 action: 'simrs.pharmacy.stock_opname',
                 module: 'pharmacy',
                 auditableType: MedicineBatch::class,
                 auditableId: $batch->id,
-                newValues: ['delta' => $delta, 'balance_after' => $actualQty],
+                newValues: ['delta' => $delta, 'balance_after' => $actualQty, 'variance_value' => $varianceValue],
                 reason: $notes,
                 actor: $actor
             );

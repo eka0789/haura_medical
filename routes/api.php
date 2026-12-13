@@ -166,17 +166,28 @@ Route::prefix('v1')->middleware(['throttle:api', 'client.api'])->group(function 
     });
 
     Route::prefix('simrs')->group(function () {
-        Route::get('/patients', [SimrsApiController::class, 'listPatients']);
-        Route::post('/patients', [SimrsApiController::class, 'storePatient']);
-        Route::post('/visits', [SimrsApiController::class, 'registerVisit']);
-        Route::post('/rme/{visit}/soap', [SimrsApiController::class, 'saveSoap']);
-        Route::post('/rme/{record}/sign', [SimrsApiController::class, 'signRme']);
-        Route::post('/inpatient/admit', [SimrsApiController::class, 'admitInpatient']);
-        Route::post('/inpatient/{admission}/discharge', [SimrsApiController::class, 'dischargeInpatient']);
-        Route::post('/pharmacy/visits/{visit}/prescriptions', [SimrsApiController::class, 'createPrescription']);
-        Route::post('/pharmacy/prescriptions/{prescription}/dispense', [SimrsApiController::class, 'dispensePrescription']);
-        Route::post('/billing/invoices/{invoice}/pay', [SimrsApiController::class, 'payInvoice']);
-        Route::get('/accounting/reports', [SimrsApiController::class, 'accountingReports']);
+        Route::get('/patients', [SimrsApiController::class, 'listPatients'])
+            ->middleware('permission:simrs.registrasi.view');
+        Route::post('/patients', [SimrsApiController::class, 'storePatient'])
+            ->middleware('permission:simrs.registrasi.manage');
+        Route::post('/visits', [SimrsApiController::class, 'registerVisit'])
+            ->middleware('permission:simrs.registrasi.manage');
+        Route::post('/rme/{visit}/soap', [SimrsApiController::class, 'saveSoap'])
+            ->middleware('permission:simrs.rme.write');
+        Route::post('/rme/{record}/sign', [SimrsApiController::class, 'signRme'])
+            ->middleware('permission:simrs.rme.sign');
+        Route::post('/inpatient/admit', [SimrsApiController::class, 'admitInpatient'])
+            ->middleware('permission:simrs.rawat-inap.manage');
+        Route::post('/inpatient/{admission}/discharge', [SimrsApiController::class, 'dischargeInpatient'])
+            ->middleware('permission:simrs.rawat-inap.manage');
+        Route::post('/pharmacy/visits/{visit}/prescriptions', [SimrsApiController::class, 'createPrescription'])
+            ->middleware('permission:simrs.rme.prescribe');
+        Route::post('/pharmacy/prescriptions/{prescription}/dispense', [SimrsApiController::class, 'dispensePrescription'])
+            ->middleware('permission:simrs.farmasi.dispense');
+        Route::post('/billing/invoices/{invoice}/pay', [SimrsApiController::class, 'payInvoice'])
+            ->middleware('permission:simrs.kasir.pay');
+        Route::get('/accounting/reports', [SimrsApiController::class, 'accountingReports'])
+            ->middleware('permission:simrs.akuntansi.view');
     });
 
     Route::fallback(function () {

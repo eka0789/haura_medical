@@ -18,6 +18,7 @@ class BillingService
     public function __construct(
         private readonly AccountingService $accounting,
         private readonly AuditTrailService $audit,
+        private readonly DocumentNumberService $numbers,
     ) {}
 
     public function ensureInvoiceForVisit(Visit $visit): Invoice
@@ -29,15 +30,17 @@ class BillingService
             }
 
             $prefix = 'INV-'.now()->format('Ymd').'-';
-            $lastNo = Invoice::query()
-                ->where('invoice_no', 'like', $prefix.'%')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->value('invoice_no');
-            $nextSeq = $lastNo ? ((int) substr($lastNo, -4)) + 1 : 1;
+            $invoiceNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $lastNo = Invoice::query()
+                    ->where('invoice_no', 'like', $prefix.'%')
+                    ->orderByDesc('id')
+                    ->value('invoice_no');
+
+                return DocumentNumberService::extractTrailingNumber($lastNo, $prefix);
+            });
 
             return Invoice::create([
-                'invoice_no' => $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT),
+                'invoice_no' => $invoiceNo,
                 'visit_id' => $visit->id,
                 'patient_id' => $visit->patient_id,
                 'insurer_id' => $visit->insurer_id,
@@ -229,6 +232,8 @@ class BillingService
                 ['account_code' => '4101', 'debit' => 0, 'credit' => $amount],
             ], $actor);
 
+            $this->recognizeDepositRevenueIfSettled($locked, $actor);
+
             // Settle outpatient visit status cleanly once paid
             if ($locked->status === 'PAID' && $locked->visit && $locked->visit->visit_type === 'RAJAL' && $locked->visit->status !== 'COMPLETED') {
                 $locked->visit->update([
@@ -295,13 +300,13 @@ class BillingService
         });
     }
 
-    public function refundPayment(Invoice $invoice, float $amount, string $reason, User $actor): Invoice
+    public function refundPayment(Invoice $invoice, float $amount, string $reason, User $actor, ?string $method = null): Invoice
     {
         if (! $actor->hasAnyRole(['superadmin', 'admin_rs', 'kasir', 'akuntansi'])) {
             throw new AuthorizationException('Anda tidak berwenang melakukan refund pembayaran.');
         }
 
-        return DB::transaction(function () use ($invoice, $amount, $reason, $actor) {
+        return DB::transaction(function () use ($invoice, $amount, $reason, $actor, $method) {
             $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
             $amount = round($amount, 2);
 
@@ -309,10 +314,24 @@ class BillingService
                 throw new DomainException('Nominal refund tidak valid atau melebihi total pembayaran.', 422);
             }
 
+            $resolvedMethod = $method ? strtoupper(trim($method)) : (
+                Payment::query()
+                    ->where('invoice_id', $locked->id)
+                    ->where('type', 'PAYMENT')
+                    ->latest('id')
+                    ->value('method') ?? 'CASH'
+            );
+
+            $creditAccount = match ($resolvedMethod) {
+                'TRANSFER', 'QRIS' => '1102',
+                'BPJS' => '1103',
+                default => '1101',
+            };
+
             $refund = Payment::create([
                 'payment_no' => 'RFD-'.now()->format('YmdHis').'-'.random_int(100, 999),
                 'invoice_id' => $locked->id,
-                'method' => 'CASH',
+                'method' => $resolvedMethod,
                 'type' => 'REFUND',
                 'amount' => $amount,
                 'received_by' => $actor->id,
@@ -321,17 +340,17 @@ class BillingService
             ]);
 
             $locked->paid_amount = round((float) $locked->paid_amount - $amount, 2);
-            $locked->status = $locked->paid_amount <= 0 ? 'REFUNDED' : 'PARTIAL';
+            $locked->status = ($locked->paid_amount <= 0 && (float) $locked->deposit_amount <= 0) ? 'REFUNDED' : 'PARTIAL';
             $locked->save();
 
             $this->accounting->postJournal([
                 'journal_date' => now()->toDateString(),
                 'reference_type' => Payment::class,
                 'reference_id' => $refund->id,
-                'description' => "Refund {$locked->invoice_no}: {$reason}",
+                'description' => "Refund {$locked->invoice_no} ({$resolvedMethod}): {$reason}",
             ], [
                 ['account_code' => '4101', 'debit' => $amount, 'credit' => 0],
-                ['account_code' => '1101', 'debit' => 0, 'credit' => $amount],
+                ['account_code' => $creditAccount, 'debit' => 0, 'credit' => $amount],
             ], $actor);
 
             $this->audit->record(
@@ -339,12 +358,21 @@ class BillingService
                 module: 'billing',
                 auditableType: Invoice::class,
                 auditableId: $locked->id,
-                newValues: ['refund_no' => $refund->payment_no, 'amount' => $amount],
+                newValues: ['refund_no' => $refund->payment_no, 'method' => $resolvedMethod, 'amount' => $amount],
                 reason: $reason,
                 actor: $actor
             );
 
             return $locked->fresh('items', 'payments');
+        });
+    }
+
+    public function recalculateInvoice(Invoice $invoice, ?User $actor = null): Invoice
+    {
+        return DB::transaction(function () use ($invoice, $actor) {
+            $locked = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            return $this->recalculate($locked, $actor);
         });
     }
 
@@ -362,10 +390,36 @@ class BillingService
             $invoice->settled_at = $invoice->settled_at ?? now();
         } elseif ($covered > 0 && $invoice->status !== 'VOID') {
             $invoice->status = 'PARTIAL';
+        } elseif ($invoice->status !== 'VOID') {
+            $invoice->status = 'OPEN';
         }
 
         $invoice->save();
+        $this->recognizeDepositRevenueIfSettled($invoice, $actor);
 
         return $invoice->fresh('items', 'payments');
+    }
+
+    private function recognizeDepositRevenueIfSettled(Invoice $invoice, ?User $actor): void
+    {
+        if ($invoice->status !== 'PAID' || (float) $invoice->deposit_amount <= 0) {
+            return;
+        }
+
+        $recognized = round(min((float) $invoice->deposit_amount, (float) $invoice->total_amount), 2);
+        if ($recognized <= 0) {
+            return;
+        }
+
+        $this->accounting->postJournal([
+            'journal_date' => now()->toDateString(),
+            'reference_type' => 'App\\Models\\Simrs\\InvoiceDepositSettlement',
+            'reference_id' => $invoice->id,
+            'description' => "Pengakuan Pendapatan Deposit {$invoice->invoice_no}",
+            'prevent_duplicate' => true,
+        ], [
+            ['account_code' => '2101', 'debit' => $recognized, 'credit' => 0],
+            ['account_code' => '4101', 'debit' => 0, 'credit' => $recognized],
+        ], $actor);
     }
 }

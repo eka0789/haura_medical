@@ -72,7 +72,7 @@
               "text": "NIK"
             },
             "system": null,
-            "value": "3202162408760002",
+            "value": "0000000000000001",
             "assigner": {
               "display": "KEMENDAGRI"
             }
@@ -98,7 +98,7 @@
         "telecom": [
           {
             "system": "phone",
-            "value": "081104502345",
+            "value": "021-00000001",
             "use": "mobile"
           }
         ],
@@ -704,7 +704,7 @@
               "text": "NIK"
             },
             "system": null,
-            "value": "3372017004700003",
+            "value": "0000000000000002",
             "assigner": {
               "display": "KEMENDAGRI"
             }
@@ -719,7 +719,7 @@
         "telecom": [
           {
             "system": "phone",
-            "value": "081175666400",
+            "value": "021-00000001",
             "use": "work"
           },
           {
@@ -729,7 +729,7 @@
           },
           {
             "system": "fax",
-            "value": "081175666400",
+            "value": "021-00000001",
             "use": "work"
           }
         ],
@@ -782,7 +782,7 @@
               "text": "NIK"
             },
             "system": null,
-            "value": "3313110806740008",
+            "value": "0000000000000003",
             "assigner": {
               "display": "KEMENDAGRI"
             }
@@ -797,7 +797,7 @@
         "telecom": [
           {
             "system": "phone",
-            "value": "081104423779",
+            "value": "021-00000001",
             "use": "work"
           },
           {
@@ -807,7 +807,7 @@
           },
           {
             "system": "fax",
-            "value": "081104423779",
+            "value": "021-00000001",
             "use": "work"
           }
         ],
@@ -860,7 +860,7 @@
               "text": "NIK"
             },
             "system": null,
-            "value": "3311106809810003",
+            "value": "0000000000000004",
             "assigner": {
               "display": "KEMENDAGRI"
             }
@@ -875,7 +875,7 @@
         "telecom": [
           {
             "system": "phone",
-            "value": "081193050611",
+            "value": "021-00000001",
             "use": "work"
           },
           {
@@ -885,7 +885,7 @@
           },
           {
             "system": "fax",
-            "value": "081193050611",
+            "value": "021-00000001",
             "use": "work"
           }
         ],
@@ -938,7 +938,7 @@
               "text": "NIK"
             },
             "system": null,
-            "value": "3471084912750004",
+            "value": "0000000000000005",
             "assigner": {
               "display": "KEMENDAGRI"
             }
@@ -953,7 +953,7 @@
         "telecom": [
           {
             "system": "phone",
-            "value": "081165023311",
+            "value": "021-00000001",
             "use": "work"
           },
           {
@@ -963,7 +963,7 @@
           },
           {
             "system": "fax",
-            "value": "081165023311",
+            "value": "021-00000001",
             "use": "work"
           }
         ],

@@ -104,10 +104,17 @@ class KasirController extends Controller
         $validated = $request->validate([
             'amount' => ['required', 'numeric', 'min:0.01'],
             'reason' => ['required', 'string', 'max:255'],
+            'method' => ['nullable', 'in:CASH,TRANSFER,QRIS,BPJS'],
         ]);
 
         try {
-            $billing->refundPayment($invoice, (float) $validated['amount'], $validated['reason'], $request->user());
+            $billing->refundPayment(
+                $invoice,
+                (float) $validated['amount'],
+                $validated['reason'],
+                $request->user(),
+                $validated['method'] ?? null
+            );
 
             return back()->with('success', "Refund untuk {$invoice->invoice_no} berhasil diproses.");
         } catch (DomainException|AuthorizationException $e) {

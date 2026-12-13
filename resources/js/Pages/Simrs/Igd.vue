@@ -1,7 +1,11 @@
 <script setup>
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import ConfirmActionModal from '@/Components/Simrs/ConfirmActionModal.vue';
+import EmptyState from '@/Components/Simrs/EmptyState.vue';
+import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
+import ToastBanner from '@/Components/Simrs/ToastBanner.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 const props = defineProps({
     visits: { type: Array, default: () => [] },
@@ -26,73 +30,177 @@ const form = useForm({
 
 const triageBadge = (level) => {
     switch (level) {
-        case 'MERAH': return 'bg-rose-600 text-white';
-        case 'KUNING': return 'bg-amber-400 text-slate-950';
-        case 'HIJAU': return 'bg-emerald-600 text-white';
-        default: return 'bg-slate-900 text-white';
+        case 'MERAH': return 'bg-rose-600 text-white border-rose-700';
+        case 'KUNING': return 'bg-amber-400 text-slate-950 border-amber-500';
+        case 'HIJAU': return 'bg-emerald-600 text-white border-emerald-700';
+        default: return 'bg-slate-900 text-white border-slate-950';
     }
+};
+
+const triageRail = (level) => {
+    switch (level) {
+        case 'MERAH': return 'border-l-4 border-l-rose-600';
+        case 'KUNING': return 'border-l-4 border-l-amber-400';
+        case 'HIJAU': return 'border-l-4 border-l-emerald-600';
+        default: return 'border-l-4 border-l-slate-800';
+    }
+};
+
+const triageTarget = ref(null);
+const triageForm = useForm({
+    triage_level: 'KUNING',
+    status: 'OBSERVATION',
+    disposition: 'PULANG',
+});
+
+const openTriageModal = (v, presetStatus = 'OBSERVATION') => {
+    triageTarget.value = v;
+    triageForm.triage_level = v.triage_level || 'KUNING';
+    triageForm.status = presetStatus;
+    triageForm.disposition = v.disposition || 'PULANG';
+};
+
+const submitTriageUpdate = () => {
+    if (!triageTarget.value) return;
+    triageForm.post(`/simrs/igd/${triageTarget.value.id}/triage`, {
+        onSuccess: () => { triageTarget.value = null; },
+    });
 };
 </script>
 
 <template>
     <Head title="IGD & Triase Kegawatdaruratan" />
-    <AdminLayout>
+    <AdminLayout
+        title="Instalasi Gawat Darurat (IGD)"
+        subtitle="Registrasi darurat tanpa hambatan administrasi (Mr/Ms X), prioritas triase, dan pemantauan observasi."
+    >
         <div class="space-y-6">
-            <div>
-                <h1 class="text-2xl font-bold text-slate-900">Instalasi Gawat Darurat (IGD) &amp; Triase Cepat</h1>
-                <p class="text-sm text-slate-600 mt-1">Pendaftaran gawat darurat prioritas pelayanan (diizinkan tanpa NIK / tanpa identitas lengkap), triase Merah-Kuning-Hijau-Hitam, dan observasi.</p>
-            </div>
+            <ToastBanner :success="flashSuccess" :error="flashError" />
 
-            <div v-if="flashSuccess" role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-900">{{ flashSuccess }}</div>
-            <div v-if="flashError" role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-900">{{ flashError }}</div>
-
-            <form @submit.prevent="form.post('/simrs/igd/register', { onSuccess: () => form.reset('name','nik','chief_complaint') })" class="rounded-2xl border border-rose-200 bg-white p-5 space-y-4">
-                <h2 class="text-sm font-bold text-rose-900">Registrasi Darurat IGD (Zero Administrative Blocking)</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                    <input v-model="form.name" type="text" placeholder="Nama Pasien (kosongkan jika Mr/Ms X)" class="rounded-lg border border-slate-300 px-3 py-2" />
-                    <input v-model="form.nik" type="text" placeholder="NIK (opsional di IGD)" class="rounded-lg border border-slate-300 px-3 py-2 font-mono" />
-                    <select v-model="form.triage_level" class="rounded-lg border border-slate-300 px-3 py-2 font-bold">
-                        <option value="MERAH">MERAH (Resusitasi / Gawat Darurat)</option>
-                        <option value="KUNING">KUNING (Urgent / Mendesak)</option>
-                        <option value="HIJAU">HIJAU (Non-Urgent)</option>
-                        <option value="HITAM">HITAM (DOA / Meninggal)</option>
-                    </select>
-                    <input v-model="form.chief_complaint" type="text" placeholder="Keluhan / Kondisi Masuk *" required class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2" />
-                    <select v-model="form.doctor_id" class="rounded-lg border border-slate-300 px-3 py-2">
-                        <option v-for="d in doctors" :key="d.id" :value="d.id">{{ d.name }}</option>
-                    </select>
+            <form @submit.prevent="form.post('/simrs/igd/register', { onSuccess: () => form.reset('name','nik','chief_complaint') })" class="hospital-card border-rose-200/90 p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 pb-3">
+                    <div class="flex items-center gap-2">
+                        <span class="h-2.5 w-2.5 rounded-full bg-rose-600 animate-pulse"></span>
+                        <h2 class="text-sm font-bold text-rose-950">Registrasi Darurat IGD (Zero Administrative Blocking)</h2>
+                    </div>
+                    <span class="text-[11px] font-semibold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-md">Prioritas Penyelamatan</span>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                        <input v-model="form.is_unidentified" type="checkbox" />
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Nama Pasien</label>
+                        <input v-model="form.name" type="text" placeholder="Kosongkan jika Mr/Ms X" class="hospital-input" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">NIK (Opsional di IGD)</label>
+                        <input v-model="form.nik" type="text" placeholder="NIK jika tersedia" class="hospital-input font-mono" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Kategori Triase <span class="text-rose-600">*</span></label>
+                        <select v-model="form.triage_level" class="hospital-input font-bold">
+                            <option value="MERAH">MERAH (Resusitasi / Gawat Darurat)</option>
+                            <option value="KUNING">KUNING (Urgent / Mendesak)</option>
+                            <option value="HIJAU">HIJAU (Non-Urgent)</option>
+                            <option value="HITAM">HITAM (DOA / Meninggal)</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2 space-y-1">
+                        <label class="block font-semibold text-slate-700">Keluhan / Kondisi Masuk <span class="text-rose-600">*</span></label>
+                        <input v-model="form.chief_complaint" type="text" placeholder="Kondisi klinis masuk IGD..." required class="hospital-input" />
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Dokter Jaga IGD</label>
+                        <select v-model="form.doctor_id" class="hospital-input">
+                            <option v-for="d in doctors" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                        <input v-model="form.is_unidentified" type="checkbox" class="rounded text-rose-700" />
                         <span>Pasien Tanpa Identitas (Mr/Ms X)</span>
                     </label>
-                    <button type="submit" :disabled="form.processing" class="rounded-xl bg-rose-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-rose-800 cursor-pointer">
-                        Catat &amp; Layani Segera
+                    <button type="submit" :disabled="form.processing" class="rounded-xl bg-rose-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-rose-800 transition disabled:opacity-50">
+                        {{ form.processing ? 'Mencatat...' : 'Catat & Layani Segera' }}
                     </button>
                 </div>
             </form>
 
-            <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+            <div class="hospital-card overflow-hidden">
                 <div class="px-6 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">Antrean &amp; Observasi Pasien IGD</div>
-                <div v-if="visits.length === 0" class="p-8 text-center text-xs text-slate-500">Belum ada pasien IGD aktif.</div>
-                <table v-else class="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
-                    <thead class="bg-slate-50 font-bold text-slate-600 uppercase"><tr><th class="px-4 py-3 text-left">Triase</th><th class="px-4 py-3 text-left">Kunjungan / Pasien</th><th class="px-4 py-3 text-left">Keluhan</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
-                    <tbody class="divide-y divide-slate-100">
-                        <tr v-for="v in visits" :key="v.id">
-                            <td class="px-4 py-2.5"><span class="rounded-md px-2.5 py-1 text-[11px] font-black" :class="triageBadge(v.triage_level)">{{ v.triage_level || 'KUNING' }}</span></td>
-                            <td class="px-4 py-2.5"><div class="font-mono font-bold">{{ v.visit_no }}</div><div class="font-semibold">{{ v.patient?.name }} ({{ v.patient?.medical_record_no }})</div></td>
-                            <td class="px-4 py-2.5 text-slate-700">{{ v.chief_complaint || '-' }}</td>
-                            <td class="px-4 py-2.5"><span class="rounded bg-slate-100 px-2 py-0.5 font-bold">{{ v.status }}</span></td>
-                            <td class="px-4 py-2.5 text-right space-x-2">
-                                <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-800 font-bold hover:underline">RME</Link>
-                                <button v-if="v.status !== 'COMPLETED'" type="button" @click="router.post(`/simrs/igd/${v.id}/triage`, { triage_level: v.triage_level || 'KUNING', status: 'OBSERVATION' })" class="text-amber-700 font-bold hover:underline cursor-pointer">Observasi</button>
-                                <button v-if="v.status !== 'COMPLETED'" type="button" @click="router.post(`/simrs/igd/${v.id}/triage`, { triage_level: v.triage_level || 'KUNING', status: 'COMPLETED', disposition: 'PULANG' })" class="text-emerald-700 font-bold hover:underline cursor-pointer">Selesai</button>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <EmptyState v-if="visits.length === 0" title="Belum ada pasien IGD aktif" description="Pasien gawat darurat yang dicatat akan tampil sesuai prioritas triase." />
+                <div v-else class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
+                        <thead class="bg-slate-50 font-bold text-slate-600 uppercase">
+                            <tr><th class="px-4 py-3 text-left">Triase</th><th class="px-4 py-3 text-left">Kunjungan / Pasien</th><th class="px-4 py-3 text-left">Keluhan</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-for="v in visits" :key="v.id" :class="triageRail(v.triage_level)" class="hover:bg-slate-50/70">
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    <span class="rounded-md border px-2.5 py-1 text-[11px] font-black" :class="triageBadge(v.triage_level)">{{ v.triage_level || 'KUNING' }}</span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="font-mono font-bold text-slate-900">{{ v.visit_no }}</div>
+                                    <div class="font-semibold text-slate-700">{{ v.patient?.name }} ({{ v.patient?.medical_record_no }})</div>
+                                </td>
+                                <td class="px-4 py-3 text-slate-700">{{ v.chief_complaint || '-' }}</td>
+                                <td class="px-4 py-3"><StatusBadge :status="v.status" /></td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
+                                    <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-700 font-bold hover:underline">RME</Link>
+                                    <button v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'" type="button" @click="openTriageModal(v, 'OBSERVATION')" class="text-amber-700 font-bold hover:underline">
+                                        Update Triase / Observasi
+                                    </button>
+                                    <button v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'" type="button" @click="openTriageModal(v, 'COMPLETED')" class="text-emerald-700 font-bold hover:underline">
+                                        Selesai / Disposisi
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
+
+            <ConfirmActionModal
+                :open="Boolean(triageTarget)"
+                :title="`Perbarui Triase & Status IGD — ${triageTarget?.visit_no || ''}`"
+                :description="`Pasien: ${triageTarget?.patient?.name || '-'}`"
+                confirm-label="Simpan Perubahan IGD"
+                variant="teal"
+                :processing="triageForm.processing"
+                @close="triageTarget = null"
+                @confirm="submitTriageUpdate"
+            >
+                <div class="space-y-3 text-xs">
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Level Triase</label>
+                        <select v-model="triageForm.triage_level" class="hospital-input font-bold">
+                            <option value="MERAH">MERAH</option>
+                            <option value="KUNING">KUNING</option>
+                            <option value="HIJAU">HIJAU</option>
+                            <option value="HITAM">HITAM</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Status Layanan</label>
+                        <select v-model="triageForm.status" class="hospital-input">
+                            <option value="TRIAGE">TRIAGE</option>
+                            <option value="IN_EXAMINATION">IN_EXAMINATION</option>
+                            <option value="OBSERVATION">OBSERVATION</option>
+                            <option value="COMPLETED">COMPLETED (Selesai IGD)</option>
+                        </select>
+                    </div>
+                    <div v-if="triageForm.status === 'COMPLETED'" class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Disposisi Pasien</label>
+                        <select v-model="triageForm.disposition" class="hospital-input">
+                            <option value="PULANG">Pulang / Rawat Jalan</option>
+                            <option value="RAWAT_INAP">Alih Rawat Inap</option>
+                            <option value="RUJUK">Rujuk RS Lain</option>
+                            <option value="MENINGGAL">Meninggal</option>
+                        </select>
+                    </div>
+                </div>
+            </ConfirmActionModal>
         </div>
     </AdminLayout>
 </template>

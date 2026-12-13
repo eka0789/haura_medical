@@ -129,6 +129,10 @@ class FhirClient
             $resourceType = explode('/', trim($resource, '/'))[0] ?: $resource;
             $externalId = $responsePayload['id'] ?? null;
 
+            $storeRetryPayload = ! $ok
+                && $requestPayload !== null
+                && in_array(strtoupper($method), ['POST', 'PUT', 'PATCH'], true);
+
             IntegrationSyncLog::create([
                 'target' => 'SATUSEHAT',
                 'resource_type' => $resourceType,
@@ -143,6 +147,7 @@ class FhirClient
                     'request' => $requestPayload !== null ? PiiRedactor::redact($requestPayload) : null,
                     'response' => $responsePayload !== [] ? PiiRedactor::redact($responsePayload) : null,
                 ],
+                'retry_payload' => $storeRetryPayload ? $requestPayload : null,
                 'last_attempted_at' => now(),
                 'synced_at' => $ok ? now() : null,
             ]);

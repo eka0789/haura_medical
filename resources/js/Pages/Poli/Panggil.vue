@@ -15,13 +15,17 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    poliOptions: {
+        type: Array,
+        default: () => [],
+    },
     today: {
         type: String,
         default: '',
     },
 });
 
-const poliList = [
+const defaultPoliList = [
     { kd: 'INT', nm: 'Penyakit Dalam' },
     { kd: 'ANA', nm: 'Anak' },
     { kd: 'BED', nm: 'Bedah Umum' },
@@ -29,6 +33,12 @@ const poliList = [
     { kd: 'MAT', nm: 'Mata' },
     { kd: 'GIG', nm: 'Gigi & Mulut' },
 ];
+
+const poliList = computed(() => (
+    props.poliOptions.length
+        ? props.poliOptions.map((p) => ({ kd: p.kode, nm: p.nama }))
+        : defaultPoliList
+));
 
 const isProcessing = ref(false);
 

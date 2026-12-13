@@ -47,13 +47,18 @@ class SyncLogController extends Controller
             return ApiResponse::success($syncLog->fresh(), 'Resource sudah tersinkronisasi (idempotent)', 200);
         }
 
-        $payload = $syncLog->payload_summary['request'] ?? null;
-        if (! is_array($payload) || $payload === []) {
-            return ApiResponse::error('Payload tersimpan tidak tersedia untuk retry', 422, []);
+        $rawPayload = $syncLog->retry_payload;
+        if (! is_array($rawPayload) || $rawPayload === []) {
+            $fallback = $syncLog->payload_summary['request'] ?? null;
+            $encodedFallback = is_array($fallback) ? (json_encode($fallback) ?: '') : '';
+            if (! is_array($fallback) || $fallback === [] || str_contains($encodedFallback, '[REDACTED]') || str_contains($encodedFallback, '***')) {
+                return ApiResponse::error('Payload mentah tidak tersedia atau telah disensor; kirim ulang dari sumber data klinis.', 422, []);
+            }
+            $rawPayload = $fallback;
         }
 
         try {
-            $response = $ss->fhir()->post($syncLog->resource_type, $payload);
+            $response = $ss->fhir()->post($syncLog->resource_type, $rawPayload);
 
             $syncLog->update([
                 'status' => 'reconciled',
@@ -61,9 +66,10 @@ class SyncLogController extends Controller
                 'http_status' => 201,
                 'external_id' => $response['id'] ?? $syncLog->external_id,
                 'payload_summary' => [
-                    'request' => $payload,
+                    'request' => PiiRedactor::redact($rawPayload),
                     'response' => PiiRedactor::redact($response),
                 ],
+                'retry_payload' => null,
                 'error_message' => null,
                 'last_attempted_at' => now(),
                 'synced_at' => now(),

@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Antrean;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -45,6 +46,7 @@ class RolePermissionSeeder extends Seeder
             'simrs.rme.write',
             'simrs.rme.sign',
             'simrs.rme.addendum',
+            'simrs.rme.prescribe',
             'simrs.rawat-inap.view',
             'simrs.rawat-inap.manage',
             'simrs.igd.view',
@@ -89,6 +91,7 @@ class RolePermissionSeeder extends Seeder
             'simrs.rme.write',
             'simrs.rme.sign',
             'simrs.rme.addendum',
+            'simrs.rme.prescribe',
             'simrs.rawat-inap.view',
             'simrs.igd.view',
             'simrs.igd.manage',
@@ -130,7 +133,6 @@ class RolePermissionSeeder extends Seeder
             'simrs.farmasi.view',
             'simrs.farmasi.dispense',
             'simrs.farmasi.stock',
-            'simrs.rme.view',
         ]);
 
         $pendaftaran->syncPermissions([
@@ -183,11 +185,15 @@ class RolePermissionSeeder extends Seeder
             'dashboard.view',
         ]);
 
+        $initialAdminPassword = app()->isProduction()
+            ? ((string) env('ADMIN_INITIAL_PASSWORD', '') ?: Str::password(20))
+            : 'password';
+
         $user = User::firstOrCreate(
             ['email' => 'admin@simrs.local'],
             [
                 'name' => 'Super Admin',
-                'password' => bcrypt('password'),
+                'password' => bcrypt($initialAdminPassword),
             ]
         );
         $user->assignRole('superadmin');
@@ -201,6 +207,30 @@ class RolePermissionSeeder extends Seeder
                 ]
             );
             $demoUser->assignRole('demo');
+
+            $staffFixtures = [
+                ['email' => 'dokter@simrs.local', 'name' => 'dr. Budi Santoso, Sp.PD', 'role' => 'dokter'],
+                ['email' => 'perawat@simrs.local', 'name' => 'Ns. Sari Wulandari, S.Kep', 'role' => 'perawat'],
+                ['email' => 'pendaftaran@simrs.local', 'name' => 'Petugas Admisi & Registrasi', 'role' => 'pendaftaran'],
+                ['email' => 'farmasi@simrs.local', 'name' => 'apt. Hendra Pratama, S.Farm', 'role' => 'farmasi'],
+                ['email' => 'kasir@simrs.local', 'name' => 'Petugas Kasir & Billing', 'role' => 'kasir'],
+                ['email' => 'akuntansi@simrs.local', 'name' => 'Staf Akuntansi & Keuangan', 'role' => 'akuntansi'],
+                ['email' => 'manajemen@simrs.local', 'name' => 'Direktur Pelayanan Medis', 'role' => 'manajemen'],
+            ];
+
+            foreach ($staffFixtures as $staff) {
+                $staffUser = User::firstOrCreate(
+                    ['email' => $staff['email']],
+                    [
+                        'name' => $staff['name'],
+                        'password' => bcrypt('password'),
+                    ]
+                );
+                if (! $staffUser->subscription_ends_at) {
+                    $staffUser->forceFill(['subscription_ends_at' => now()->addYears(2)])->save();
+                }
+                $staffUser->assignRole($staff['role']);
+            }
         }
 
         // Sample Antrean Hari Ini untuk Demo APM Kiosk & Testing (non-production only)

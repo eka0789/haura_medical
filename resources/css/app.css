@@ -44,8 +44,12 @@
 }
 
 :root {
-    --app-canvas: #eef6f3;
+    --app-canvas: #f4f7f9;
+    --app-surface: #ffffff;
+    --app-surface-muted: #f8fafc;
     --app-ink: #0f172a;
+    --app-ink-muted: #475569;
+    --app-border: #e2e8f0;
     --app-accent: #0f766e;
     --app-accent-strong: #115e59;
     --app-sand: #f4d58d;
@@ -80,8 +84,66 @@ html {
 
 body {
     font-family: var(--font-sans);
-    background-color: #f1f5f9;
+    background-color: var(--app-canvas);
+    color: var(--app-ink);
+}
+
+/* Clinical Hospital Precision Reusable Surfaces & Inputs */
+.hospital-card {
+    background-color: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+}
+
+.hospital-input {
+    width: 100%;
+    border-radius: 0.625rem;
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    padding: 0.5625rem 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
     color: #0f172a;
+    transition: border-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hospital-input:focus {
+    border-color: #0f766e;
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    outline: none;
+}
+
+.hospital-input:disabled {
+    background-color: #f8fafc;
+    color: #64748b;
+}
+
+.hospital-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    background-color: #0f766e;
+    padding: 0.625rem 1rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #ffffff;
+    box-shadow: 0 1px 2px 0 rgba(15, 118, 110, 0.2);
+    transition: background-color 150ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.hospital-btn-primary:hover:not(:disabled) {
+    background-color: #115e59;
+}
+
+.hospital-btn-primary:active:not(:disabled) {
+    transform: scale(0.985);
+}
+
+.hospital-btn-primary:disabled {
+    opacity: 0.55;
 }
 
 @keyframes loading-slide {
@@ -92,7 +154,6 @@ body {
 .animate-loading-bar {
     animation: loading-slide 1.2s infinite ease-in-out;
 }
-
 
 /* APM: karcis keluar dari celah printer saat bagian terlihat (satu animasi, ease-out). */
 .apm-ticket-clip {
@@ -115,6 +176,17 @@ body {
     color: #fff;
 }
 
+@media print {
+    body {
+        background: #ffffff !important;
+        color: #000000 !important;
+    }
+    .hospital-card {
+        border-color: #cbd5e1 !important;
+        box-shadow: none !important;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
@@ -123,5 +195,10 @@ body {
     .apm-ticket {
         transform: none;
         transition: none;
+    }
+
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

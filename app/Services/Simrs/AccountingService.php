@@ -14,7 +14,10 @@ use Illuminate\Support\Facades\DB;
 
 class AccountingService
 {
-    public function __construct(private readonly AuditTrailService $audit) {}
+    public function __construct(
+        private readonly AuditTrailService $audit,
+        private readonly DocumentNumberService $numbers,
+    ) {}
 
     public function ensureOpenPeriod(string $date): FiscalPeriod
     {
@@ -81,13 +84,14 @@ class AccountingService
             }
 
             $prefix = 'JRN-'.Carbon::parse($journalDate)->format('Ym').'-';
-            $lastNo = Journal::query()
-                ->where('journal_no', 'like', $prefix.'%')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->value('journal_no');
-            $nextSeq = $lastNo ? ((int) substr($lastNo, -4)) + 1 : 1;
-            $journalNo = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+            $journalNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $lastNo = Journal::query()
+                    ->where('journal_no', 'like', $prefix.'%')
+                    ->orderByDesc('id')
+                    ->value('journal_no');
+
+                return DocumentNumberService::extractTrailingNumber($lastNo, $prefix);
+            });
 
             $journal = Journal::create([
                 'journal_no' => $journalNo,

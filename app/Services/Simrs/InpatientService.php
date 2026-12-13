@@ -16,6 +16,7 @@ class InpatientService
     public function __construct(
         private readonly BillingService $billing,
         private readonly AuditTrailService $audit,
+        private readonly DocumentNumberService $numbers,
     ) {}
 
     public function admit(Visit $visit, int $bedId, string $careClass, User $actor, ?int $attendingDoctorId = null): InpatientAdmission
@@ -36,15 +37,17 @@ class InpatientService
             $bed->update(['status' => 'OCCUPIED']);
 
             $prefix = 'ADM-'.now()->format('Ymd').'-';
-            $lastNo = InpatientAdmission::query()
-                ->where('admission_no', 'like', $prefix.'%')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->value('admission_no');
-            $nextSeq = $lastNo ? ((int) substr($lastNo, -4)) + 1 : 1;
+            $admissionNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $lastNo = InpatientAdmission::query()
+                    ->where('admission_no', 'like', $prefix.'%')
+                    ->orderByDesc('id')
+                    ->value('admission_no');
+
+                return DocumentNumberService::extractTrailingNumber($lastNo, $prefix);
+            });
 
             $admission = InpatientAdmission::create([
-                'admission_no' => $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT),
+                'admission_no' => $admissionNo,
                 'visit_id' => $lockedVisit->id,
                 'patient_id' => $lockedVisit->patient_id,
                 'room_id' => $bed->room_id,

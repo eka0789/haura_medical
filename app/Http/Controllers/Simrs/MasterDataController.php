@@ -14,6 +14,7 @@ use App\Models\Simrs\Tariff;
 use App\Services\Audit\AuditTrailService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -94,24 +95,28 @@ class MasterDataController extends Controller
             'bed_count' => ['required', 'integer', 'min:1', 'max:10'],
         ]);
 
-        $room = Room::create([
-            'code' => $validated['code'],
-            'name' => $validated['name'],
-            'ward' => $validated['ward'],
-            'care_class' => $validated['care_class'],
-            'daily_rate' => $validated['daily_rate'],
-            'is_active' => true,
-        ]);
-
-        for ($i = 1; $i <= (int) $validated['bed_count']; $i++) {
-            Bed::create([
-                'room_id' => $room->id,
-                'code' => "{$room->code}-B{$i}",
-                'bed_number' => "Bed {$i}",
-                'status' => 'AVAILABLE',
+        $room = DB::transaction(function () use ($validated) {
+            $room = Room::create([
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'ward' => $validated['ward'],
+                'care_class' => $validated['care_class'],
+                'daily_rate' => $validated['daily_rate'],
                 'is_active' => true,
             ]);
-        }
+
+            for ($i = 1; $i <= (int) $validated['bed_count']; $i++) {
+                Bed::create([
+                    'room_id' => $room->id,
+                    'code' => "{$room->code}-B{$i}",
+                    'bed_number' => "Bed {$i}",
+                    'status' => 'AVAILABLE',
+                    'is_active' => true,
+                ]);
+            }
+
+            return $room;
+        });
 
         AuditTrailService::record('simrs.master.room_created', 'master_data', Room::class, $room->id, null, ['code' => $room->code], null, $request);
 

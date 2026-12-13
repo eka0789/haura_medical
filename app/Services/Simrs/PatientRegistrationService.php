@@ -19,6 +19,7 @@ class PatientRegistrationService
     public function __construct(
         private readonly BillingService $billing,
         private readonly AuditTrailService $audit,
+        private readonly DocumentNumberService $numbers,
     ) {}
 
     public function createOrFindPatient(array $data, ?User $actor = null): Patient
@@ -38,13 +39,14 @@ class PatientRegistrationService
             }
 
             $prefix = 'RM-'.now()->format('Ym').'-';
-            $lastRm = Patient::withTrashed()
-                ->where('medical_record_no', 'like', $prefix.'%')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->value('medical_record_no');
-            $nextSeq = $lastRm ? ((int) substr($lastRm, -4)) + 1 : 1;
-            $noRm = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+            $noRm = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $lastRm = Patient::withTrashed()
+                    ->where('medical_record_no', 'like', $prefix.'%')
+                    ->orderByDesc('id')
+                    ->value('medical_record_no');
+
+                return DocumentNumberService::extractTrailingNumber($lastRm, $prefix);
+            });
 
             $allergies = $data['allergies'] ?? [];
             if (is_string($allergies)) {
@@ -114,13 +116,14 @@ class PatientRegistrationService
             }
 
             $prefix = 'VST-'.now()->format('Ymd').'-';
-            $lastVisit = Visit::withTrashed()
-                ->where('visit_no', 'like', $prefix.'%')
-                ->lockForUpdate()
-                ->orderByDesc('id')
-                ->value('visit_no');
-            $nextSeq = $lastVisit ? ((int) substr($lastVisit, -4)) + 1 : 1;
-            $visitNo = $prefix.str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
+            $visitNo = $this->numbers->next($prefix, 4, function () use ($prefix) {
+                $lastVisit = Visit::withTrashed()
+                    ->where('visit_no', 'like', $prefix.'%')
+                    ->orderByDesc('id')
+                    ->value('visit_no');
+
+                return DocumentNumberService::extractTrailingNumber($lastVisit, $prefix);
+            });
 
             $queueNo = null;
             if ($visitType === 'RAJAL' && $poliId) {

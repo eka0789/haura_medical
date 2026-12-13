@@ -34,6 +34,7 @@
         <meta name="twitter:description" content="Infrastruktur API Bridging BPJS Kesehatan & SATUSEHAT FHIR R4 untuk Rumah Sakit, Klinik, dan Vendor SIMRS.">
         <meta name="twitter:image" content="{{ url('/images/og-image.png') }}">
 
+        @if(request()->routeIs('landing'))
         <!-- Schema.org JSON-LD Structured Data for Google Rich Snippets -->
         <script type="application/ld+json">
         {!! json_encode([
@@ -51,6 +52,7 @@
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG) !!}
         </script>
+        @endif
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
         @inertiaHead

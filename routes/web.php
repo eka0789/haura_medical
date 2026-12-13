@@ -182,72 +182,108 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
     Route::get('/admin/version', [AdminVersionController::class, 'index'])->name('admin.version');
     Route::get('/admin/version/check', [AdminVersionController::class, 'checkUpdate'])->name('admin.version.check');
 
-    // Core SIMRS Modules with Strict Role Isolation
+    // Core SIMRS Modules with Strict Permission & Separation-of-Duties Isolation
     Route::prefix('simrs')->name('simrs.')->group(function () {
-        Route::middleware('role:superadmin|admin_rs|dokter|perawat|pendaftaran|farmasi|kasir|akuntansi|manajemen')->group(function () {
-            Route::get('/dashboard', [SimrsDashboardController::class, 'index'])->name('dashboard');
-        });
+        Route::get('/dashboard', [SimrsDashboardController::class, 'index'])
+            ->middleware('permission:simrs.dashboard.view')
+            ->name('dashboard');
 
-        Route::middleware('role:superadmin|admin_rs|manajemen')->group(function () {
-            Route::get('/master-data', [MasterDataController::class, 'index'])->name('master-data');
+        Route::get('/master-data', [MasterDataController::class, 'index'])
+            ->middleware('permission:simrs.master.view')
+            ->name('master-data');
+        Route::middleware('permission:simrs.master.manage')->group(function () {
             Route::post('/master-data/poliklinik', [MasterDataController::class, 'storePoliklinik'])->name('master-data.poliklinik.store');
             Route::post('/master-data/doctor', [MasterDataController::class, 'storeDoctor'])->name('master-data.doctor.store');
             Route::post('/master-data/tariff', [MasterDataController::class, 'storeTariff'])->name('master-data.tariff.store');
             Route::post('/master-data/room', [MasterDataController::class, 'storeRoom'])->name('master-data.room.store');
         });
 
-        Route::middleware('role:superadmin|admin_rs|pendaftaran|dokter|perawat')->group(function () {
-            Route::get('/registrasi', [RegistrasiController::class, 'index'])->name('registrasi');
+        Route::get('/registrasi', [RegistrasiController::class, 'index'])
+            ->middleware('permission:simrs.registrasi.view')
+            ->name('registrasi');
+        Route::middleware('permission:simrs.registrasi.manage')->group(function () {
             Route::post('/registrasi/patient', [RegistrasiController::class, 'storePatient'])->name('registrasi.patient.store');
             Route::post('/registrasi/visit', [RegistrasiController::class, 'registerVisit'])->name('registrasi.visit.store');
             Route::post('/registrasi/visit/{visit}/transfer-poli', [RegistrasiController::class, 'transferPoli'])->name('registrasi.visit.transfer');
             Route::post('/registrasi/visit/{visit}/cancel', [RegistrasiController::class, 'cancelVisit'])->name('registrasi.visit.cancel');
+        });
 
-            Route::get('/rawat-inap', [RawatInapController::class, 'index'])->name('rawat-inap');
+        Route::get('/rawat-inap', [RawatInapController::class, 'index'])
+            ->middleware('permission:simrs.rawat-inap.view')
+            ->name('rawat-inap');
+        Route::middleware('permission:simrs.rawat-inap.manage')->group(function () {
             Route::post('/rawat-inap/admit', [RawatInapController::class, 'admit'])->name('rawat-inap.admit');
             Route::post('/rawat-inap/{admission}/transfer-bed', [RawatInapController::class, 'transferBed'])->name('rawat-inap.transfer');
             Route::post('/rawat-inap/{admission}/discharge', [RawatInapController::class, 'discharge'])->name('rawat-inap.discharge');
+        });
 
-            Route::get('/igd', [IgdController::class, 'index'])->name('igd');
+        Route::get('/igd', [IgdController::class, 'index'])
+            ->middleware('permission:simrs.igd.view')
+            ->name('igd');
+        Route::middleware('permission:simrs.igd.manage')->group(function () {
             Route::post('/igd/register', [IgdController::class, 'registerEmergency'])->name('igd.register');
             Route::post('/igd/{visit}/triage', [IgdController::class, 'updateTriage'])->name('igd.triage');
         });
 
-        Route::middleware('role:superadmin|admin_rs|dokter|perawat')->group(function () {
-            Route::get('/rme', [RmeController::class, 'index'])->name('rme');
-            Route::post('/rme/visit/{visit}/soap', [RmeController::class, 'saveSoap'])->name('rme.soap.save');
-            Route::post('/rme/record/{record}/sign', [RmeController::class, 'signAndLock'])->name('rme.sign');
-            Route::post('/rme/record/{record}/addendum', [RmeController::class, 'addAddendum'])->name('rme.addendum');
-            Route::post('/rme/visit/{visit}/prescription', [RmeController::class, 'storePrescription'])->name('rme.prescription.store');
-        });
+        Route::get('/rme', [RmeController::class, 'index'])
+            ->middleware('permission:simrs.rme.view')
+            ->name('rme');
+        Route::post('/rme/visit/{visit}/soap', [RmeController::class, 'saveSoap'])
+            ->middleware('permission:simrs.rme.write')
+            ->name('rme.soap.save');
+        Route::post('/rme/record/{record}/sign', [RmeController::class, 'signAndLock'])
+            ->middleware('permission:simrs.rme.sign')
+            ->name('rme.sign');
+        Route::post('/rme/record/{record}/addendum', [RmeController::class, 'addAddendum'])
+            ->middleware('permission:simrs.rme.addendum')
+            ->name('rme.addendum');
+        Route::post('/rme/visit/{visit}/prescription', [RmeController::class, 'storePrescription'])
+            ->middleware('permission:simrs.rme.prescribe')
+            ->name('rme.prescription.store');
 
-        Route::middleware('role:superadmin|admin_rs|farmasi|dokter')->group(function () {
-            Route::get('/farmasi', [FarmasiController::class, 'index'])->name('farmasi');
-            Route::post('/farmasi/receive-stock', [FarmasiController::class, 'receiveStock'])->name('farmasi.receive');
-            Route::post('/farmasi/prescription/{prescription}/dispense', [FarmasiController::class, 'dispense'])->name('farmasi.dispense');
-            Route::post('/farmasi/prescription/{prescription}/return', [FarmasiController::class, 'returnPrescription'])->name('farmasi.return');
-            Route::post('/farmasi/batch/{batch}/opname', [FarmasiController::class, 'opname'])->name('farmasi.opname');
-        });
+        Route::get('/farmasi', [FarmasiController::class, 'index'])
+            ->middleware('permission:simrs.farmasi.view')
+            ->name('farmasi');
+        Route::post('/farmasi/receive-stock', [FarmasiController::class, 'receiveStock'])
+            ->middleware('permission:simrs.farmasi.stock')
+            ->name('farmasi.receive');
+        Route::post('/farmasi/prescription/{prescription}/dispense', [FarmasiController::class, 'dispense'])
+            ->middleware('permission:simrs.farmasi.dispense')
+            ->name('farmasi.dispense');
+        Route::post('/farmasi/prescription/{prescription}/return', [FarmasiController::class, 'returnPrescription'])
+            ->middleware('permission:simrs.farmasi.dispense')
+            ->name('farmasi.return');
+        Route::post('/farmasi/batch/{batch}/opname', [FarmasiController::class, 'opname'])
+            ->middleware('permission:simrs.farmasi.stock')
+            ->name('farmasi.opname');
 
-        Route::middleware('role:superadmin|admin_rs|kasir|akuntansi')->group(function () {
-            Route::get('/kasir', [KasirController::class, 'index'])->name('kasir');
+        Route::get('/kasir', [KasirController::class, 'index'])
+            ->middleware('permission:simrs.kasir.view')
+            ->name('kasir');
+        Route::middleware('permission:simrs.kasir.pay')->group(function () {
             Route::post('/kasir/invoice/{invoice}/item', [KasirController::class, 'addItem'])->name('kasir.item');
             Route::post('/kasir/invoice/{invoice}/discount', [KasirController::class, 'applyDiscount'])->name('kasir.discount');
             Route::post('/kasir/invoice/{invoice}/pay', [KasirController::class, 'pay'])->name('kasir.pay');
+        });
+        Route::middleware('permission:simrs.kasir.void')->group(function () {
             Route::post('/kasir/invoice/{invoice}/void', [KasirController::class, 'voidInvoice'])->name('kasir.void');
             Route::post('/kasir/invoice/{invoice}/refund', [KasirController::class, 'refund'])->name('kasir.refund');
         });
 
-        Route::middleware('role:superadmin|admin_rs|akuntansi|manajemen')->group(function () {
-            Route::get('/akuntansi', [AkuntansiController::class, 'index'])->name('akuntansi');
+        Route::get('/akuntansi', [AkuntansiController::class, 'index'])
+            ->middleware('permission:simrs.akuntansi.view')
+            ->name('akuntansi');
+        Route::middleware('permission:simrs.akuntansi.journal')->group(function () {
             Route::post('/akuntansi/journal', [AkuntansiController::class, 'postJournal'])->name('akuntansi.journal.store');
             Route::post('/akuntansi/journal/{journal}/reverse', [AkuntansiController::class, 'reverseJournal'])->name('akuntansi.journal.reverse');
-            Route::post('/akuntansi/period/{period}/close', [AkuntansiController::class, 'closePeriod'])->name('akuntansi.period.close');
         });
+        Route::post('/akuntansi/period/{period}/close', [AkuntansiController::class, 'closePeriod'])
+            ->middleware('permission:simrs.akuntansi.close')
+            ->name('akuntansi.period.close');
 
-        Route::middleware('role:superadmin|admin_rs|manajemen')->group(function () {
-            Route::get('/audit-trail', [AuditTrailController::class, 'index'])->name('audit-trail');
-        });
+        Route::get('/audit-trail', [AuditTrailController::class, 'index'])
+            ->middleware('permission:simrs.audit.view')
+            ->name('audit-trail');
     });
 
     Route::post('/logout', [AdminAuthController::class, 'destroy'])->name('logout');

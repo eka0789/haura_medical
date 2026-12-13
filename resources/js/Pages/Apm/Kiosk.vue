@@ -11,7 +11,7 @@ const props = defineProps({
         type: String,
         default: '',
     },
-    kioskToken: {
+    kioskSessionToken: {
         type: String,
         default: '',
     },
@@ -20,7 +20,7 @@ const props = defineProps({
 const kioskHeaders = () => ({
     'Content-Type': 'application/json',
     'Accept': 'application/json',
-    ...(props.kioskToken ? { 'X-KIOSK-TOKEN': props.kioskToken } : {}),
+    ...(props.kioskSessionToken ? { 'X-KIOSK-SESSION': props.kioskSessionToken } : {}),
 });
 
 // Clock state
