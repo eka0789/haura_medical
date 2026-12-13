@@ -3,14 +3,19 @@
 **Project:** SIMRS (`HAURA MEDICAL` / `simrs-api`)  
 **Branch:** `remediation/audit-hardening-hospital-ui`  
 **Audit & Verification Date:** 2026-12-13  
-**Software/Codebase Readiness:** **VERIFIED (Local Dev/Test Gate Passed: 178/178 PHPUnit Tests, 1469 Assertions; Vite Build Passed; Live UI Verified)**  
-**Full Hospital Production Go-Live Verdict:** **CONDITIONALLY READY / PENDING INFRASTRUCTURE & EXTERNAL UAT GATES**
+**Software/Codebase Readiness:** **VERIFIED (Local Dev/Test Gate Passed: 182/182 PHPUnit Tests, 1,544 Assertions; Vite Build Passed 805 Modules; Live UI Verified)**  
+**Full Hospital Production Go-Live Verdict:** **CONDITIONALLY READY / PENDING HOSPITAL INFRASTRUCTURE, DB MIGRATION & EXTERNAL UAT GATES**
 
 ---
 
 ## 1. Executive Summary of Actions & Verification
 
-Following user approval (**Opsi A**), all identified `P0` (Critical), `P1` (High), `P2` (Medium), and `P3` (Low) software, security, accounting, database, and Hospital UI/UX defects discovered in Phase 0–1 have been remediated on a dedicated Git branch (`remediation/audit-hardening-hospital-ui`) and verified with automated regression tests and live browser rendering.
+Following user approval (**Opsi A** + **Pillar 1–3 General Hospital Expansion**), all `P0`–`P3` audit findings and the three General Hospital readiness pillars have been implemented on `remediation/audit-hardening-hospital-ui` and verified with automated tests and live browser inspection:
+
+### General Hospital Pillars Implemented (`VERIFIED`)
+- **Pillar 1 — Auto-Sync SATUSEHAT & BPJS VClaim from Core SIMRS:** Added `ClinicalBridgingService` & `SyncSimrsToSatuSehatJob` (config-gated `SATUSEHAT_AUTO_SYNC`, non-blocking `DB::afterCommit` hooks on Visit registration, RME TTE sign/lock, and Pharmacy dispense) plus direct BPJS participant lookup & VClaim 2.0 SEP issuance inside `Registrasi.vue` and FHIR sync status badges in `Rme.vue`.
+- **Pillar 2 — Penunjang Lab/Radiologi (LIS/RIS) + CPPT Multi-Profesi + e-MAR + Daily Inpatient Room Billing:** Added `diagnostic_orders`, `cppt_notes` (append-only RME immutability), `medication_administrations`, `DiagnosticService`, `PenunjangController` + `Penunjang.vue`, multi-profesi CPPT & e-MAR workspace in `RawatInap.vue`, and idempotent scheduled daily room billing (`simrs:bill-inpatient-daily`).
+- **Pillar 3 — UU PDP PHI Encryption + Manajemen Staf RS + Impor Master ICD-10/KFA:** Added Laravel `encrypted` casts + HMAC-SHA256 blind indexes (`nik_hash`, `bpjs_hash`) on `Patient` and clinical narrative encryption on `MedicalRecord` (`2026_12_13_000030`), built `StaffManagementController` + `StaffManagement.vue` with active-status login enforcement, `MasterImportService` + `simrs:import-master` CLI + `MasterData.vue` CSV/JSON Importer tab, and expanded `SimrsMasterSeeder` (30 ICD-10, 13 ICD-9-CM, 10 KFA medicines).
 
 ### Remediations Verified (`VERIFIED`)
 1. **Security & Access Control (`P0-SEC-01`, `P0-SEC-02`, `P0-SEC-03`, `P1-SEC-04`, `P1-SEC-05`):**
@@ -35,10 +40,10 @@ Following user approval (**Opsi A**), all identified `P0` (Critical), `P1` (High
 
 | Gate / Check | Status | Evidence / Details |
 |---|---|---|
-| `php artisan migrate --force` + Seeders | **VERIFIED (PASS)** | Migration `2026_12_13_000020` + `RolePermissionSeeder` + `SimrsMasterSeeder` applied cleanly. |
-| `npm run build` (Vite 7 + Vue 3 + Tailwind v4) | **VERIFIED (PASS)** | Exit `0`, `803 modules transformed` in `1m 2s`. |
-| `php artisan test` (Full Suite incl. `SimrsAuditRemediationTest`) | **VERIFIED (PASS)** | `178 passed, 0 failed` (`1,469 assertions`, `114.22s`). |
-| Live Server + Browser Visual & Responsive Inspection (`1280x800` & `375x812`) | **VERIFIED (PASS)** | `http://127.0.0.1:8000` tested across `/login` and all 10 `/simrs/*` modules; zero console errors, zero HTTP 403/500, zero mobile overflow. |
+| `php artisan migrate --force` + Seeders | **VERIFIED (PASS)** | Migrations `2026_12_13_000020` & `2026_12_13_000030` + `RolePermissionSeeder` + `SimrsMasterSeeder` applied cleanly. |
+| `npm run build` (Vite 7 + Vue 3 + Tailwind v4) | **VERIFIED (PASS)** | Exit `0`, `805 modules transformed` in `34.99s`. |
+| `php artisan test` (Full Suite incl. `SimrsAuditRemediationTest` & `SimrsGeneralHospitalModulesTest`) | **VERIFIED (PASS)** | `182 passed, 0 failed` (`1,544 assertions`, `169.42s`). |
+| Live Server + Browser Visual & Responsive Inspection (`1440x900` & `375x812`) | **VERIFIED (PASS)** | `http://127.0.0.1:8000` verified across all `/simrs/*` routes incl. `/simrs/penunjang`, `/simrs/rawat-inap`, `/simrs/staff`, `/simrs/master-data`, `/simrs/registrasi`, `/simrs/rme`; zero console/network errors, zero overflow/clipping. |
 | `npm audit` | **NOT RUN (Network Disabled)** | Blocked by sandbox network restriction (`403 Forbidden` to `registry.npmjs.org`). |
 | Staging Load Testing (`50–500 VU`) | **NOT RUN** | Requires dedicated staging environment & PostgreSQL/MySQL server (`DB_CONNECTION` currently local SQLite). |
 | Offsite DB Backup & Restore Drill | **NOT RUN** | Requires hospital infrastructure & backup target setup. |

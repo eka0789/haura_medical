@@ -49,6 +49,12 @@ class RolePermissionSeeder extends Seeder
             'simrs.rme.prescribe',
             'simrs.rawat-inap.view',
             'simrs.rawat-inap.manage',
+            'simrs.penunjang.view',
+            'simrs.penunjang.order',
+            'simrs.penunjang.result',
+            'simrs.cppt.view',
+            'simrs.cppt.write',
+            'simrs.emar.write',
             'simrs.igd.view',
             'simrs.igd.manage',
             'simrs.farmasi.view',
@@ -60,6 +66,10 @@ class RolePermissionSeeder extends Seeder
             'simrs.akuntansi.view',
             'simrs.akuntansi.journal',
             'simrs.akuntansi.close',
+            'simrs.staff.view',
+            'simrs.staff.manage',
+            'simrs.master.import',
+            'simrs.bridging.sync',
             'simrs.audit.view',
         ];
 
@@ -74,6 +84,7 @@ class RolePermissionSeeder extends Seeder
         $bpjs = Role::firstOrCreate(['name' => 'bpjs']);
         $farmasi = Role::firstOrCreate(['name' => 'farmasi']);
         $pendaftaran = Role::firstOrCreate(['name' => 'pendaftaran']);
+        $penunjang = Role::firstOrCreate(['name' => 'penunjang']);
         $kasir = Role::firstOrCreate(['name' => 'kasir']);
         $akuntansi = Role::firstOrCreate(['name' => 'akuntansi']);
         $manajemen = Role::firstOrCreate(['name' => 'manajemen']);
@@ -93,8 +104,14 @@ class RolePermissionSeeder extends Seeder
             'simrs.rme.addendum',
             'simrs.rme.prescribe',
             'simrs.rawat-inap.view',
+            'simrs.penunjang.view',
+            'simrs.penunjang.order',
+            'simrs.cppt.view',
+            'simrs.cppt.write',
+            'simrs.emar.write',
             'simrs.igd.view',
             'simrs.igd.manage',
+            'simrs.bridging.sync',
             'antrean-rs.view',
             'antrean-rs.edit',
         ]);
@@ -107,6 +124,10 @@ class RolePermissionSeeder extends Seeder
             'simrs.rme.write',
             'simrs.rawat-inap.view',
             'simrs.rawat-inap.manage',
+            'simrs.penunjang.view',
+            'simrs.cppt.view',
+            'simrs.cppt.write',
+            'simrs.emar.write',
             'simrs.igd.view',
             'simrs.igd.manage',
             'antrean-rs.view',
@@ -122,6 +143,7 @@ class RolePermissionSeeder extends Seeder
             'antrean-rs.create',
             'antrean-rs.edit',
             'simrs.registrasi.view',
+            'simrs.bridging.sync',
         ]);
 
         $farmasi->syncPermissions([
@@ -133,6 +155,8 @@ class RolePermissionSeeder extends Seeder
             'simrs.farmasi.view',
             'simrs.farmasi.dispense',
             'simrs.farmasi.stock',
+            'simrs.cppt.view',
+            'simrs.cppt.write',
         ]);
 
         $pendaftaran->syncPermissions([
@@ -147,6 +171,14 @@ class RolePermissionSeeder extends Seeder
             'simrs.rawat-inap.manage',
             'simrs.igd.view',
             'simrs.igd.manage',
+            'simrs.bridging.sync',
+        ]);
+
+        $penunjang->syncPermissions([
+            'dashboard.view',
+            'simrs.dashboard.view',
+            'simrs.penunjang.view',
+            'simrs.penunjang.result',
         ]);
 
         $kasir->syncPermissions([
@@ -172,6 +204,9 @@ class RolePermissionSeeder extends Seeder
             'simrs.dashboard.view',
             'simrs.master.view',
             'simrs.akuntansi.view',
+            'simrs.penunjang.view',
+            'simrs.cppt.view',
+            'simrs.staff.view',
             'simrs.audit.view',
         ]);
 
@@ -215,6 +250,7 @@ class RolePermissionSeeder extends Seeder
                 ['email' => 'farmasi@simrs.local', 'name' => 'apt. Hendra Pratama, S.Farm', 'role' => 'farmasi'],
                 ['email' => 'kasir@simrs.local', 'name' => 'Petugas Kasir & Billing', 'role' => 'kasir'],
                 ['email' => 'akuntansi@simrs.local', 'name' => 'Staf Akuntansi & Keuangan', 'role' => 'akuntansi'],
+                ['email' => 'penunjang@simrs.local', 'name' => 'Analis Laboratorium & Radiologi', 'role' => 'penunjang'],
                 ['email' => 'manajemen@simrs.local', 'name' => 'Direktur Pelayanan Medis', 'role' => 'manajemen'],
             ];
 

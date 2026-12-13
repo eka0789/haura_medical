@@ -8,10 +8,13 @@ use App\Models\Poliklinik;
 use App\Models\Simrs\Bed;
 use App\Models\Simrs\IcdCode;
 use App\Models\Simrs\Insurer;
+use App\Models\Simrs\Medicine;
 use App\Models\Simrs\Room;
 use App\Models\Simrs\Supplier;
 use App\Models\Simrs\Tariff;
 use App\Services\Audit\AuditTrailService;
+use App\Services\Simrs\MasterImportService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +32,12 @@ class MasterDataController extends Controller
             'tariffs' => Tariff::orderBy('category')->orderBy('code')->get(),
             'insurers' => Insurer::orderBy('code')->get(),
             'suppliers' => Supplier::orderBy('code')->get(),
-            'icdCodes' => IcdCode::orderBy('system')->orderBy('code')->limit(100)->get(),
+            'icdCodes' => IcdCode::orderBy('system')->orderBy('code')->limit(200)->get(),
+            'stats' => [
+                'icd10_count' => IcdCode::where('system', 'ICD-10')->count(),
+                'icd9cm_count' => IcdCode::where('system', 'ICD-9-CM')->count(),
+                'kfa_count' => Medicine::whereNotNull('kfa_code')->count(),
+            ],
         ]);
     }
 
@@ -121,5 +129,32 @@ class MasterDataController extends Controller
         AuditTrailService::record('simrs.master.room_created', 'master_data', Room::class, $room->id, null, ['code' => $room->code], null, $request);
 
         return back()->with('success', "Ruangan {$room->name} beserta {$validated['bed_count']} bed ditambahkan.");
+    }
+
+    public function importMaster(Request $request, MasterImportService $importer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', 'in:icd10,icd9cm,kfa'],
+            'file' => ['required', 'file', 'max:5120', 'mimes:csv,txt,json'],
+        ]);
+
+        try {
+            $uploaded = $request->file('file');
+            $ext = strtolower((string) $uploaded->getClientOriginalExtension());
+            $format = $ext === 'json' ? 'json' : 'csv';
+            $content = (string) file_get_contents($uploaded->getRealPath());
+
+            $result = $importer->import($validated['type'], $content, $format, $request->user());
+
+            return back()->with('success', sprintf(
+                'Impor %s selesai: %d data baru, %d diperbarui, %d dilewati.',
+                strtoupper($result['type']),
+                $result['imported'],
+                $result['updated'],
+                $result['skipped']
+            ));
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
     }
 }

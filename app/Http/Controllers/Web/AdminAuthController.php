@@ -42,9 +42,20 @@ class AdminAuthController extends Controller
 
         $user = $request->user();
 
+        if ($user && $user->is_active === false) {
+            AuditTrailService::record('auth.login_blocked_inactive', 'auth', User::class, $user->id, null, ['email' => $user->email], null, $request);
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'email' => 'Akun staf ini sedang dinonaktifkan oleh pengelola RS. Hubungi Admin RS.',
+            ]);
+        }
+
         $isExpired = $user && $user->subscription_ends_at && $user->subscription_ends_at->isPast();
 
-        if ($isExpired && ! $user->hasRole('superadmin') && ! $user->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen'])) {
+        if ($isExpired && ! $user->hasRole('superadmin') && ! $user->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen', 'penunjang'])) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -56,7 +67,7 @@ class AdminAuthController extends Controller
 
         $isAllowed = $user && (
             $user->hasRole('superadmin')
-            || $user->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen'])
+            || $user->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen', 'penunjang'])
             || $user->hasActiveSubscription()
             || $user->hasRole('demo')
             || $user->hasRole('client')
@@ -78,7 +89,7 @@ class AdminAuthController extends Controller
             return redirect()->route('admin.clients');
         }
 
-        if ($user->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen'])) {
+        if ($user->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen', 'penunjang'])) {
             return redirect()->route('simrs.dashboard');
         }
 

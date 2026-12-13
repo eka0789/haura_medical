@@ -280,6 +280,13 @@ class PharmacyService
                 actor: $actor
             );
 
+            if ($locked->visit) {
+                $visitForSync = $locked->visit;
+                DB::afterCommit(function () use ($visitForSync, $actor) {
+                    app(ClinicalBridgingService::class)->dispatchSatuSehatSync($visitForSync, 'pharmacy_dispensed', $actor);
+                });
+            }
+
             return $locked->fresh(['items.medicine', 'visit.invoice']);
         });
     }

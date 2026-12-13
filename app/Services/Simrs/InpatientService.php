@@ -4,11 +4,15 @@ namespace App\Services\Simrs;
 
 use App\Models\Simrs\Bed;
 use App\Models\Simrs\BedTransfer;
+use App\Models\Simrs\CpptNote;
 use App\Models\Simrs\InpatientAdmission;
+use App\Models\Simrs\MedicationAdministration;
 use App\Models\Simrs\Visit;
 use App\Models\User;
 use App\Services\Audit\AuditTrailService;
+use Carbon\CarbonInterface;
 use DomainException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class InpatientService
@@ -56,6 +60,7 @@ class InpatientService
                 'care_class' => $careClass,
                 'status' => 'ADMITTED',
                 'admitted_at' => now(),
+                'last_room_billed_date' => now()->toDateString(),
                 'admitted_by' => $actor->id,
             ]);
 
@@ -205,5 +210,213 @@ class InpatientService
 
             return $lockedAdm->fresh(['visit', 'room', 'bed']);
         });
+    }
+
+    public function addCpptNote(Visit $visit, array $data, User $actor, ?InpatientAdmission $admission = null): CpptNote
+    {
+        return DB::transaction(function () use ($visit, $data, $actor, $admission) {
+            $lockedVisit = Visit::query()->whereKey($visit->id)->firstOrFail();
+            $profession = strtoupper((string) ($data['profession'] ?? 'DOKTER'));
+            if (! in_array($profession, ['DOKTER', 'PERAWAT', 'APOTEKER', 'GIZI', 'FISIOTERAPI'], true)) {
+                throw new DomainException('Profesi CPPT tidak valid.', 422);
+            }
+
+            $note = CpptNote::create([
+                'visit_id' => $lockedVisit->id,
+                'inpatient_admission_id' => $admission?->id ?? $lockedVisit->inpatientAdmission?->id,
+                'patient_id' => $lockedVisit->patient_id,
+                'author_id' => $actor->id,
+                'profession' => $profession,
+                'subjective' => $data['subjective'] ?? null,
+                'objective' => $data['objective'] ?? null,
+                'assessment' => $data['assessment'] ?? null,
+                'plan' => $data['plan'] ?? null,
+                'instruction' => $data['instruction'] ?? null,
+            ]);
+
+            $this->audit->record(
+                action: 'simrs.cppt.created',
+                module: 'inpatient',
+                auditableType: CpptNote::class,
+                auditableId: $note->id,
+                newValues: [
+                    'visit_id' => $lockedVisit->id,
+                    'profession' => $profession,
+                ],
+                actor: $actor
+            );
+
+            return $note->fresh(['author', 'verifier']);
+        });
+    }
+
+    public function verifyCpptByDpjp(CpptNote $note, User $actor): CpptNote
+    {
+        return DB::transaction(function () use ($note, $actor) {
+            $locked = CpptNote::query()->whereKey($note->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->verified_at !== null) {
+                throw new DomainException('Catatan CPPT ini sudah diverifikasi oleh DPJP.', 422);
+            }
+
+            $locked->update([
+                'verified_by_dpjp_id' => $actor->id,
+                'verified_at' => now(),
+            ]);
+
+            $this->audit->record(
+                action: 'simrs.cppt.verified_by_dpjp',
+                module: 'inpatient',
+                auditableType: CpptNote::class,
+                auditableId: $locked->id,
+                newValues: ['verified_by_dpjp_id' => $actor->id],
+                actor: $actor
+            );
+
+            return $locked->fresh(['author', 'verifier']);
+        });
+    }
+
+    public function recordMedicationAdministration(InpatientAdmission $admission, array $data, User $actor): MedicationAdministration
+    {
+        return DB::transaction(function () use ($admission, $data, $actor) {
+            $lockedAdm = InpatientAdmission::query()->whereKey($admission->id)->firstOrFail();
+
+            if ($lockedAdm->status !== 'ADMITTED') {
+                throw new DomainException('e-MAR hanya dapat dicatat untuk pasien rawat inap aktif (ADMITTED).', 422);
+            }
+
+            $status = strtoupper((string) ($data['status'] ?? 'GIVEN'));
+            if (! in_array($status, ['GIVEN', 'HELD', 'REFUSED'], true)) {
+                $status = 'GIVEN';
+            }
+
+            $emar = MedicationAdministration::create([
+                'inpatient_admission_id' => $lockedAdm->id,
+                'visit_id' => $lockedAdm->visit_id,
+                'patient_id' => $lockedAdm->patient_id,
+                'prescription_id' => $data['prescription_id'] ?? null,
+                'medicine_name' => trim((string) $data['medicine_name']),
+                'dose' => trim((string) $data['dose']),
+                'route' => strtoupper((string) ($data['route'] ?? 'ORAL')),
+                'scheduled_at' => ! empty($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null,
+                'administered_at' => ! empty($data['administered_at']) ? Carbon::parse($data['administered_at']) : now(),
+                'status' => $status,
+                'administered_by' => $actor->id,
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            $this->audit->record(
+                action: 'simrs.emar.recorded',
+                module: 'inpatient',
+                auditableType: MedicationAdministration::class,
+                auditableId: $emar->id,
+                newValues: [
+                    'admission_no' => $lockedAdm->admission_no,
+                    'medicine_name' => $emar->medicine_name,
+                    'status' => $status,
+                ],
+                actor: $actor
+            );
+
+            return $emar->fresh(['administeredBy', 'prescription']);
+        });
+    }
+
+    /**
+     * Post daily inpatient room charges idempotently for all active ADMITTED patients.
+     *
+     * @return array{date: string, billed_count: int, skipped_count: int, total_amount: float}
+     */
+    public function billDailyRoomCharges(?CarbonInterface $forDate = null, ?User $actor = null): array
+    {
+        $targetDate = ($forDate ? Carbon::instance($forDate) : now())->startOfDay();
+        $targetStr = $targetDate->toDateString();
+        $refSuffix = $targetDate->format('Ymd');
+
+        $billed = 0;
+        $skipped = 0;
+        $totalAmount = 0.0;
+
+        $admissions = InpatientAdmission::query()
+            ->with(['visit', 'room'])
+            ->where('status', 'ADMITTED')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($admissions as $adm) {
+            DB::transaction(function () use ($adm, $targetDate, $targetStr, $refSuffix, $actor, &$billed, &$skipped, &$totalAmount) {
+                $locked = InpatientAdmission::query()->with(['visit', 'room'])->whereKey($adm->id)->lockForUpdate()->first();
+                if (! $locked || $locked->status !== 'ADMITTED' || ! $locked->visit) {
+                    $skipped++;
+
+                    return;
+                }
+
+                $admittedDate = $locked->admitted_at ? $locked->admitted_at->copy()->startOfDay() : null;
+                if ($admittedDate && $admittedDate->greaterThan($targetDate)) {
+                    $skipped++;
+
+                    return;
+                }
+
+                if ($locked->last_room_billed_date && $locked->last_room_billed_date->toDateString() >= $targetStr) {
+                    $skipped++;
+
+                    return;
+                }
+
+                $rate = (float) ($locked->room?->daily_rate ?? 0);
+                if ($rate <= 0) {
+                    $skipped++;
+
+                    return;
+                }
+
+                $invoice = $this->billing->ensureInvoiceForVisit($locked->visit);
+                if (in_array($invoice->status, ['PAID', 'VOID', 'REFUNDED'], true)) {
+                    $skipped++;
+
+                    return;
+                }
+
+                $dayNumber = $admittedDate ? ($admittedDate->diffInDays($targetDate) + 1) : 1;
+
+                $this->billing->addItem($invoice, [
+                    'item_type' => 'ROOM',
+                    'reference_key' => "ROOM-DAY-{$locked->id}-{$refSuffix}",
+                    'description' => "Kamar {$locked->room->name} ({$locked->care_class}) Hari Ke-{$dayNumber} ({$targetStr})",
+                    'qty' => 1,
+                    'unit_price' => $rate,
+                ], $actor);
+
+                $locked->update(['last_room_billed_date' => $targetStr]);
+
+                $billed++;
+                $totalAmount += $rate;
+            });
+        }
+
+        if ($billed > 0) {
+            $this->audit->record(
+                action: 'simrs.inpatient.daily_room_billed',
+                module: 'inpatient',
+                auditableType: InpatientAdmission::class,
+                auditableId: null,
+                newValues: [
+                    'date' => $targetStr,
+                    'billed_count' => $billed,
+                    'total_amount' => round($totalAmount, 2),
+                ],
+                actor: $actor
+            );
+        }
+
+        return [
+            'date' => $targetStr,
+            'billed_count' => $billed,
+            'skipped_count' => $skipped,
+            'total_amount' => round($totalAmount, 2),
+        ];
     }
 }

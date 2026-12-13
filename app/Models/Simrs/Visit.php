@@ -78,6 +78,16 @@ class Visit extends Model
         return $this->hasOne(InpatientAdmission::class);
     }
 
+    public function diagnosticOrders(): HasMany
+    {
+        return $this->hasMany(DiagnosticOrder::class);
+    }
+
+    public function cpptNotes(): HasMany
+    {
+        return $this->hasMany(CpptNote::class);
+    }
+
     public function prescriptions(): HasMany
     {
         return $this->hasMany(Prescription::class);

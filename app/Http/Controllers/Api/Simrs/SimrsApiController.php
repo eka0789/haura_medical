@@ -12,6 +12,7 @@ use App\Models\Simrs\Prescription;
 use App\Models\Simrs\Visit;
 use App\Services\Simrs\AccountingService;
 use App\Services\Simrs\BillingService;
+use App\Services\Simrs\DiagnosticService;
 use App\Services\Simrs\InpatientService;
 use App\Services\Simrs\MedicalRecordService;
 use App\Services\Simrs\PatientRegistrationService;
@@ -25,8 +26,17 @@ class SimrsApiController extends Controller
     public function listPatients(Request $request): JsonResponse
     {
         $q = trim((string) $request->query('q', ''));
+        $blindHash = Patient::hashIdentifier($q);
+
         $patients = Patient::query()
-            ->when($q !== '', fn ($query) => $query->where('name', 'like', "%{$q}%")->orWhere('medical_record_no', 'like', "%{$q}%"))
+            ->when($q !== '', fn ($query) => $query->where(function ($sub) use ($q, $blindHash) {
+                $sub->where('name', 'like', "%{$q}%")
+                    ->orWhere('medical_record_no', 'like', "%{$q}%");
+                if ($blindHash !== null) {
+                    $sub->orWhere('nik_hash', $blindHash)
+                        ->orWhere('bpjs_hash', $blindHash);
+                }
+            }))
             ->latest('id')
             ->limit(50)
             ->get();
@@ -183,6 +193,41 @@ class SimrsApiController extends Controller
 
         try {
             return ApiResponse::success($service->discharge($admission, $validated, $request->user()), 'Pasien dipulangkan');
+        } catch (DomainException $e) {
+            return ApiResponse::error($e->getMessage(), 422);
+        }
+    }
+
+    public function createDiagnosticOrder(Request $request, Visit $visit, DiagnosticService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_type' => ['required', 'in:LAB,RADIOLOGY'],
+            'priority' => ['nullable', 'in:ROUTINE,URGENT,STAT'],
+            'tariff_id' => ['nullable', 'exists:tariffs,id'],
+            'test_name' => ['nullable', 'string', 'max:180'],
+            'clinical_notes' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            return ApiResponse::success($service->createOrder($visit, $validated, $request->user()), 'Order penunjang berhasil dibuat', 201);
+        } catch (DomainException $e) {
+            return ApiResponse::error($e->getMessage(), 422);
+        }
+    }
+
+    public function submitCpptNote(Request $request, Visit $visit, InpatientService $service): JsonResponse
+    {
+        $validated = $request->validate([
+            'profession' => ['required', 'in:DOKTER,PERAWAT,APOTEKER,GIZI,FISIOTERAPI'],
+            'subjective' => ['nullable', 'string'],
+            'objective' => ['nullable', 'string'],
+            'assessment' => ['required', 'string'],
+            'plan' => ['required', 'string'],
+            'instruction' => ['nullable', 'string'],
+        ]);
+
+        try {
+            return ApiResponse::success($service->addCpptNote($visit, $validated, $request->user()), 'CPPT berhasil ditambahkan', 201);
         } catch (DomainException $e) {
             return ApiResponse::error($e->getMessage(), 422);
         }

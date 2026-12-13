@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('simrs:sync-antrol')->everyMinute()->withoutOverlapping();
+Schedule::command('simrs:bill-inpatient-daily')->dailyAt('00:15')->withoutOverlapping();
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

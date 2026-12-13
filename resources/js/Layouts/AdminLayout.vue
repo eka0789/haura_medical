@@ -59,6 +59,7 @@ const primaryRoleLabel = computed(() => {
         kasir: 'Kasir & Billing',
         akuntansi: 'Akuntansi RS',
         manajemen: 'Manajemen RS',
+        penunjang: 'Lab & Radiologi',
         bpjs: 'Tim Bridging BPJS',
         client: 'Klien Gateway',
         demo: 'Akun Demo',
@@ -93,6 +94,9 @@ const navigationGroups = computed(() => {
     if (can('simrs.rawat-inap.view')) {
         clinicalItems.push({ label: 'Rawat Inap & Bed', href: '/simrs/rawat-inap', icon: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z' });
     }
+    if (can('simrs.penunjang.view')) {
+        clinicalItems.push({ label: 'Lab & Radiologi', href: '/simrs/penunjang', icon: 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M9 3h6m-4 0v5l-3.5 6.5A1.5 1.5 0 008.8 17h6.4a1.5 1.5 0 001.3-2.5L13 8V3' });
+    }
     if (can('simrs.farmasi.view')) {
         clinicalItems.push({ label: 'Farmasi & Stok FEFO', href: '/simrs/farmasi', icon: 'M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z' });
     }
@@ -109,6 +113,9 @@ const navigationGroups = computed(() => {
     }
     if (can('simrs.master.view')) {
         financeAdminItems.push({ label: 'Master Data RS', href: '/simrs/master-data', icon: 'M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4' });
+    }
+    if (can('simrs.staff.view')) {
+        financeAdminItems.push({ label: 'Manajemen Staf RS', href: '/simrs/staff', icon: 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z' });
     }
     if (can('simrs.audit.view')) {
         financeAdminItems.push({ label: 'Audit Trail & Sync', href: '/simrs/audit-trail', icon: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z' });

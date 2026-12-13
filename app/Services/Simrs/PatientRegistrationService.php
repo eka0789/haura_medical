@@ -28,7 +28,7 @@ class PatientRegistrationService
             $nik = ! empty($data['nik']) ? trim((string) $data['nik']) : null;
 
             if ($nik !== null) {
-                $existing = Patient::query()->where('nik', $nik)->first();
+                $existing = Patient::query()->where('nik_hash', Patient::hashIdentifier($nik))->first();
                 if ($existing) {
                     if (! empty($data['reject_if_nik_exists'])) {
                         throw new DomainException("Pasien dengan NIK {$nik} sudah terdaftar ({$existing->medical_record_no}).", 422);
@@ -209,6 +209,10 @@ class PatientRegistrationService
                 ],
                 actor: $actor
             );
+
+            DB::afterCommit(function () use ($visit, $actor) {
+                app(ClinicalBridgingService::class)->dispatchSatuSehatSync($visit, 'visit_registered', $actor);
+            });
 
             return $visit->fresh(['patient', 'poliklinik', 'doctor', 'insurer', 'invoice']);
         });

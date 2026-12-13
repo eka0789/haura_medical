@@ -2,14 +2,17 @@
 
 use App\Http\Controllers\Simrs\AkuntansiController;
 use App\Http\Controllers\Simrs\AuditTrailController;
+use App\Http\Controllers\Simrs\ClinicalBridgingController;
 use App\Http\Controllers\Simrs\FarmasiController;
 use App\Http\Controllers\Simrs\IgdController;
 use App\Http\Controllers\Simrs\KasirController;
 use App\Http\Controllers\Simrs\MasterDataController;
+use App\Http\Controllers\Simrs\PenunjangController;
 use App\Http\Controllers\Simrs\RawatInapController;
 use App\Http\Controllers\Simrs\RegistrasiController;
 use App\Http\Controllers\Simrs\RmeController;
 use App\Http\Controllers\Simrs\SimrsDashboardController;
+use App\Http\Controllers\Simrs\StaffManagementController;
 use App\Http\Controllers\Web\AdminAntrolMonitorController;
 use App\Http\Controllers\Web\AdminAuthController;
 use App\Http\Controllers\Web\AdminClientController;
@@ -129,7 +132,7 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
         if ($user?->hasRole('superadmin')) {
             return redirect()->route('admin.dashboard');
         }
-        if ($user?->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen'])) {
+        if ($user?->hasAnyRole(['admin_rs', 'dokter', 'perawat', 'pendaftaran', 'farmasi', 'kasir', 'akuntansi', 'manajemen', 'penunjang'])) {
             return redirect()->route('simrs.dashboard');
         }
 
@@ -197,6 +200,9 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
             Route::post('/master-data/tariff', [MasterDataController::class, 'storeTariff'])->name('master-data.tariff.store');
             Route::post('/master-data/room', [MasterDataController::class, 'storeRoom'])->name('master-data.room.store');
         });
+        Route::post('/master-data/import', [MasterDataController::class, 'importMaster'])
+            ->middleware('permission:simrs.master.import')
+            ->name('master-data.import');
 
         Route::get('/registrasi', [RegistrasiController::class, 'index'])
             ->middleware('permission:simrs.registrasi.view')
@@ -215,7 +221,43 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
             Route::post('/rawat-inap/admit', [RawatInapController::class, 'admit'])->name('rawat-inap.admit');
             Route::post('/rawat-inap/{admission}/transfer-bed', [RawatInapController::class, 'transferBed'])->name('rawat-inap.transfer');
             Route::post('/rawat-inap/{admission}/discharge', [RawatInapController::class, 'discharge'])->name('rawat-inap.discharge');
+            Route::post('/rawat-inap/bill-daily', [RawatInapController::class, 'billDaily'])->name('rawat-inap.bill-daily');
         });
+        Route::post('/rawat-inap/{admission}/cppt', [RawatInapController::class, 'storeCppt'])
+            ->middleware('permission:simrs.cppt.write')
+            ->name('rawat-inap.cppt.store');
+        Route::post('/rawat-inap/cppt/{note}/verify', [RawatInapController::class, 'verifyCppt'])
+            ->middleware('permission:simrs.rme.sign')
+            ->name('rawat-inap.cppt.verify');
+        Route::post('/rawat-inap/{admission}/emar', [RawatInapController::class, 'storeEmar'])
+            ->middleware('permission:simrs.emar.write')
+            ->name('rawat-inap.emar.store');
+
+        Route::get('/penunjang', [PenunjangController::class, 'index'])
+            ->middleware('permission:simrs.penunjang.view')
+            ->name('penunjang');
+        Route::post('/penunjang/orders', [PenunjangController::class, 'storeOrder'])
+            ->middleware('permission:simrs.penunjang.order')
+            ->name('penunjang.orders.store');
+        Route::post('/penunjang/orders/{order}/result', [PenunjangController::class, 'submitResult'])
+            ->middleware('permission:simrs.penunjang.result')
+            ->name('penunjang.orders.result');
+        Route::post('/penunjang/orders/{order}/verify', [PenunjangController::class, 'verifyResult'])
+            ->middleware('permission:simrs.penunjang.result')
+            ->name('penunjang.orders.verify');
+        Route::post('/penunjang/orders/{order}/cancel', [PenunjangController::class, 'cancelOrder'])
+            ->middleware('permission:simrs.penunjang.order')
+            ->name('penunjang.orders.cancel');
+
+        Route::post('/bridging/bpjs/verify-peserta', [ClinicalBridgingController::class, 'verifyBpjs'])
+            ->middleware('permission:simrs.bridging.sync')
+            ->name('bridging.bpjs.verify');
+        Route::post('/bridging/visits/{visit}/issue-sep', [ClinicalBridgingController::class, 'issueSep'])
+            ->middleware('permission:simrs.bridging.sync')
+            ->name('bridging.bpjs.sep');
+        Route::post('/bridging/visits/{visit}/sync-satusehat', [ClinicalBridgingController::class, 'syncSatuSehat'])
+            ->middleware('permission:simrs.bridging.sync')
+            ->name('bridging.satusehat.sync');
 
         Route::get('/igd', [IgdController::class, 'index'])
             ->middleware('permission:simrs.igd.view')
@@ -284,6 +326,16 @@ Route::middleware(['auth', 'subscribed'])->group(function () {
         Route::get('/audit-trail', [AuditTrailController::class, 'index'])
             ->middleware('permission:simrs.audit.view')
             ->name('audit-trail');
+
+        Route::get('/staff', [StaffManagementController::class, 'index'])
+            ->middleware('permission:simrs.staff.view')
+            ->name('staff');
+        Route::middleware('permission:simrs.staff.manage')->group(function () {
+            Route::post('/staff', [StaffManagementController::class, 'store'])->name('staff.store');
+            Route::post('/staff/{user}/role', [StaffManagementController::class, 'updateRole'])->name('staff.role');
+            Route::post('/staff/{user}/toggle-active', [StaffManagementController::class, 'toggleActive'])->name('staff.toggle-active');
+            Route::post('/staff/{user}/reset-password', [StaffManagementController::class, 'resetPassword'])->name('staff.reset-password');
+        });
     });
 
     Route::post('/logout', [AdminAuthController::class, 'destroy'])->name('logout');

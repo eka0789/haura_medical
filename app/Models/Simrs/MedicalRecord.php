@@ -38,6 +38,11 @@ class MedicalRecord extends Model
     protected function casts(): array
     {
         return [
+            'subjective' => 'encrypted',
+            'objective' => 'encrypted',
+            'assessment' => 'encrypted',
+            'plan' => 'encrypted',
+            'nursing_notes' => 'encrypted',
             'vital_signs' => 'array',
             'secondary_icd10' => 'array',
             'procedures_icd9' => 'array',

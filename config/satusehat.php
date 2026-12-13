@@ -2,6 +2,7 @@
 
 return [
     'env' => env('SATUSEHAT_ENV', 'DEV'), // 'DEV', 'STG', atau 'PROD'
+    'auto_sync' => filter_var(env('SATUSEHAT_AUTO_SYNC', false), FILTER_VALIDATE_BOOLEAN),
 
     'dev' => [
         'auth_url' => env('SATUSEHAT_DEV_AUTH_URL', 'https://api-satusehat-dev.dto.kemkes.go.id/oauth2/v1'),

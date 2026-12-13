@@ -20,6 +20,7 @@ class InpatientAdmission extends Model
         'care_class',
         'status',
         'admitted_at',
+        'last_room_billed_date',
         'discharged_at',
         'discharge_disposition',
         'discharge_summary',
@@ -31,6 +32,7 @@ class InpatientAdmission extends Model
     {
         return [
             'admitted_at' => 'datetime',
+            'last_room_billed_date' => 'date',
             'discharged_at' => 'datetime',
         ];
     }
@@ -63,6 +65,16 @@ class InpatientAdmission extends Model
     public function transfers(): HasMany
     {
         return $this->hasMany(BedTransfer::class);
+    }
+
+    public function cpptNotes(): HasMany
+    {
+        return $this->hasMany(CpptNote::class);
+    }
+
+    public function medicationAdministrations(): HasMany
+    {
+        return $this->hasMany(MedicationAdministration::class);
     }
 
     public function admittedBy(): BelongsTo

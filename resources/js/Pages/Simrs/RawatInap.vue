@@ -3,8 +3,8 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import EmptyState from '@/Components/Simrs/EmptyState.vue';
 import StatusBadge from '@/Components/Simrs/StatusBadge.vue';
 import ToastBanner from '@/Components/Simrs/ToastBanner.vue';
-import { Head, useForm, usePage } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 const props = defineProps({
     admissions: { type: Array, default: () => [] },
@@ -17,6 +17,9 @@ const props = defineProps({
 const page = usePage();
 const flashSuccess = computed(() => page.props.flash?.success);
 const flashError = computed(() => page.props.errors?.error);
+const userPerms = computed(() => page.props.auth?.user?.permissions ?? []);
+const isSuperadmin = computed(() => Boolean(page.props.auth?.user?.is_superadmin));
+const can = (perm) => isSuperadmin.value || userPerms.value.includes(perm);
 
 const admitForm = useForm({
     visit_id: props.eligibleVisits[0]?.id || '',
@@ -30,6 +33,57 @@ const dischargeForm = useForm({ disposition: 'PULANG', discharge_summary: '', fo
 
 const transferTarget = ref(null);
 const transferForm = useForm({ new_bed_id: props.availableBeds[0]?.id || '', reason: '' });
+
+// CPPT & e-MAR Workspace
+const selectedAdmissionId = ref(props.admissions[0]?.id || null);
+const selectedAdmission = computed(() =>
+    props.admissions.find((a) => a.id === selectedAdmissionId.value) || props.admissions[0] || null
+);
+const clinicalTab = ref('cppt');
+
+const cpptForm = useForm({
+    profession: 'DOKTER',
+    subjective: '',
+    objective: '',
+    assessment: '',
+    plan: '',
+    instruction: '',
+});
+
+const emarForm = useForm({
+    prescription_id: '',
+    medicine_name: '',
+    dose: '500 mg',
+    route: 'ORAL',
+    status: 'GIVEN',
+    notes: '',
+});
+
+watch(
+    () => selectedAdmission.value?.visit?.prescriptions,
+    (rxs) => {
+        if (rxs && rxs.length && !emarForm.medicine_name) {
+            const firstItem = rxs[0]?.items?.[0];
+            if (firstItem?.medicine?.name) {
+                emarForm.prescription_id = rxs[0].id;
+                emarForm.medicine_name = firstItem.medicine.name;
+            }
+        }
+    },
+    { immediate: true }
+);
+
+const billingDaily = ref(false);
+const runDailyBilling = () => {
+    billingDaily.value = true;
+    router.post('/simrs/rawat-inap/bill-daily', {}, {
+        onFinish: () => { billingDaily.value = false; },
+    });
+};
+
+const verifyCppt = (noteId) => {
+    router.post(`/simrs/rawat-inap/cppt/${noteId}/verify`, {}, { preserveScroll: true });
+};
 
 const handleEsc = (e) => {
     if (e.key === 'Escape') {
@@ -103,7 +157,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
             </div>
 
             <div class="hospital-card overflow-hidden">
-                <div class="px-6 py-4 border-b border-slate-100 font-bold text-sm text-slate-900">Daftar Pasien Rawat Inap</div>
+                <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="font-bold text-sm text-slate-900">Daftar Pasien Rawat Inap</div>
+                        <div class="text-[11px] text-slate-500">Pilih pasien untuk membuka CPPT terintegrasi &amp; e-MAR pemberian obat.</div>
+                    </div>
+                    <button
+                        v-if="can('simrs.rawat-inap.manage')"
+                        type="button"
+                        :disabled="billingDaily"
+                        @click="runDailyBilling"
+                        class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition disabled:opacity-50"
+                    >
+                        {{ billingDaily ? 'Memproses...' : 'Tagih Kamar Hari Ini' }}
+                    </button>
+                </div>
                 <EmptyState v-if="admissions.length === 0" title="Belum ada pasien rawat inap aktif" description="Gunakan formulir admisi di atas untuk menempatkan pasien ke ruang perawatan." />
                 <div v-else class="overflow-x-auto">
                     <table class="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
@@ -111,8 +179,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                             <tr><th class="px-4 py-3 text-left">Admisi</th><th class="px-4 py-3 text-left">Pasien</th><th class="px-4 py-3 text-left">Kamar &amp; Bed</th><th class="px-4 py-3 text-left">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
-                            <tr v-for="a in admissions" :key="a.id" class="hover:bg-slate-50/70">
-                                <td class="px-4 py-3 font-mono font-bold whitespace-nowrap">{{ a.admission_no }}</td>
+                            <tr
+                                v-for="a in admissions"
+                                :key="a.id"
+                                :class="selectedAdmission?.id === a.id ? 'bg-teal-50/40' : 'hover:bg-slate-50/70'"
+                            >
+                                <td class="px-4 py-3 font-mono font-bold whitespace-nowrap">
+                                    {{ a.admission_no }}
+                                    <div v-if="a.last_room_billed_date" class="text-[10px] font-normal text-slate-500">Billed s/d {{ a.last_room_billed_date.slice(0, 10) }}</div>
+                                </td>
                                 <td class="px-4 py-3">
                                     <div class="font-semibold text-slate-900">{{ a.patient?.name }}</div>
                                     <div class="text-[10px] font-mono text-slate-500">{{ a.patient?.medical_record_no }}</div>
@@ -120,14 +195,181 @@ onBeforeUnmount(() => window.removeEventListener('keydown', handleEsc));
                                 <td class="px-4 py-3 whitespace-nowrap">{{ a.room?.name }} &bull; <span class="font-mono font-bold">{{ a.bed?.code }}</span></td>
                                 <td class="px-4 py-3"><StatusBadge :status="a.status" /></td>
                                 <td class="px-4 py-3 text-right space-x-3 whitespace-nowrap">
+                                    <button type="button" @click="selectedAdmissionId = a.id" class="text-teal-700 font-bold hover:underline">
+                                        CPPT &amp; e-MAR ({{ (a.cppt_notes || []).length }})
+                                    </button>
                                     <template v-if="a.status === 'ADMITTED'">
                                         <button type="button" @click="transferTarget = a" class="text-sky-700 font-bold hover:underline">Pindah Bed</button>
-                                        <button type="button" @click="dischargeTarget = a" class="text-teal-700 font-bold hover:underline">Pulangkan</button>
+                                        <button type="button" @click="dischargeTarget = a" class="text-rose-700 font-bold hover:underline">Pulangkan</button>
                                     </template>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- Workspace CPPT Multi-Profesi & e-MAR -->
+            <div v-if="selectedAdmission" class="hospital-card p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-teal-700">Catatan Klinis Terintegrasi Rawat Inap</div>
+                        <h3 class="text-base font-bold text-slate-900 mt-0.5">
+                            {{ selectedAdmission.patient?.name }} &bull; <span class="font-mono">{{ selectedAdmission.admission_no }}</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">{{ selectedAdmission.room?.name }} ({{ selectedAdmission.bed?.code }}) &bull; DPJP: {{ selectedAdmission.attending_doctor?.name || '-' }}</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button
+                            type="button"
+                            @click="clinicalTab = 'cppt'"
+                            class="rounded-xl px-3.5 py-2 text-xs font-bold transition"
+                            :class="clinicalTab === 'cppt' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'"
+                        >
+                            CPPT Multi-Profesi ({{ (selectedAdmission.cppt_notes || []).length }})
+                        </button>
+                        <button
+                            type="button"
+                            @click="clinicalTab = 'emar'"
+                            class="rounded-xl px-3.5 py-2 text-xs font-bold transition"
+                            :class="clinicalTab === 'emar' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'"
+                        >
+                            e-MAR Obat ({{ (selectedAdmission.medication_administrations || []).length }})
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tab CPPT -->
+                <div v-if="clinicalTab === 'cppt'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <form
+                        v-if="can('simrs.cppt.write')"
+                        @submit.prevent="cpptForm.post(`/simrs/rawat-inap/${selectedAdmission.id}/cppt`, { preserveScroll: true, onSuccess: () => cpptForm.reset('subjective','objective','assessment','plan','instruction') })"
+                        class="lg:col-span-5 space-y-3 text-xs border border-slate-200 rounded-2xl p-4 bg-slate-50/60 h-fit"
+                    >
+                        <div class="font-bold text-slate-900">Tulis Catatan CPPT Baru</div>
+                        <div class="space-y-1">
+                            <label class="block font-semibold text-slate-700">Profesi PPA</label>
+                            <select v-model="cpptForm.profession" class="hospital-input">
+                                <option value="DOKTER">Dokter (DPJP / Jaga)</option>
+                                <option value="PERAWAT">Perawat / Bidan</option>
+                                <option value="APOTEKER">Apoteker Klinis</option>
+                                <option value="GIZI">Ahli Gizi</option>
+                                <option value="FISIOTERAPI">Fisioterapis</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <textarea v-model="cpptForm.subjective" rows="2" placeholder="S (Subjektif)" class="hospital-input"></textarea>
+                            <textarea v-model="cpptForm.objective" rows="2" placeholder="O (Objektif / TTV)" class="hospital-input"></textarea>
+                        </div>
+                        <textarea v-model="cpptForm.assessment" rows="2" required placeholder="A (Asesmen / Masalah Klinis) *" class="hospital-input"></textarea>
+                        <textarea v-model="cpptForm.plan" rows="2" required placeholder="P (Rencana Terapi &amp; Asuhan) *" class="hospital-input"></textarea>
+                        <input v-model="cpptForm.instruction" type="text" placeholder="Instruksi PPA (opsional)" class="hospital-input" />
+                        <button type="submit" :disabled="cpptForm.processing" class="hospital-btn-primary w-full py-2">
+                            Simpan Catatan CPPT (Permanen)
+                        </button>
+                    </form>
+
+                    <div :class="can('simrs.cppt.write') ? 'lg:col-span-7' : 'lg:col-span-12'" class="space-y-3">
+                        <EmptyState v-if="!(selectedAdmission.cppt_notes || []).length" title="Belum ada catatan CPPT" description="Dokter, perawat, apoteker, dan ahli gizi dapat mendokumentasikan perkembangan pasien di sini." />
+                        <div v-for="note in selectedAdmission.cppt_notes || []" :key="note.id" class="rounded-2xl border border-slate-200 bg-white p-4 space-y-2 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                                <div class="flex items-center gap-2">
+                                    <span class="rounded-md bg-teal-700 px-2 py-0.5 text-[10px] font-bold text-white">{{ note.profession }}</span>
+                                    <span class="font-bold text-slate-900">{{ note.author?.name || 'PPA' }}</span>
+                                    <span class="text-[11px] font-mono text-slate-500">{{ (note.created_at || '').slice(0, 16).replace('T', ' ') }}</span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span v-if="note.verified_at" class="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                        Terverifikasi DPJP ({{ note.verifier?.name || '-' }})
+                                    </span>
+                                    <button
+                                        v-else-if="can('simrs.rme.sign')"
+                                        type="button"
+                                        @click="verifyCppt(note.id)"
+                                        class="rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800"
+                                    >
+                                        Verifikasi DPJP
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
+                                <div v-if="note.subjective"><strong class="text-slate-900">S:</strong> {{ note.subjective }}</div>
+                                <div v-if="note.objective"><strong class="text-slate-900">O:</strong> {{ note.objective }}</div>
+                                <div><strong class="text-slate-900">A:</strong> {{ note.assessment }}</div>
+                                <div><strong class="text-slate-900">P:</strong> {{ note.plan }}</div>
+                            </div>
+                            <div v-if="note.instruction" class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-[11px] text-amber-900">
+                                <strong>Instruksi:</strong> {{ note.instruction }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tab e-MAR -->
+                <div v-else class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <form
+                        v-if="can('simrs.emar.write') && selectedAdmission.status === 'ADMITTED'"
+                        @submit.prevent="emarForm.post(`/simrs/rawat-inap/${selectedAdmission.id}/emar`, { preserveScroll: true, onSuccess: () => emarForm.reset('notes') })"
+                        class="lg:col-span-5 space-y-3 text-xs border border-slate-200 rounded-2xl p-4 bg-slate-50/60 h-fit"
+                    >
+                        <div class="font-bold text-slate-900">Catat Pemberian Obat (e-MAR)</div>
+                        <div class="space-y-1">
+                            <label class="block font-semibold text-slate-700">Nama Obat <span class="text-rose-600">*</span></label>
+                            <input v-model="emarForm.medicine_name" type="text" required placeholder="cth: Ceftriaxone 1 g IV" class="hospital-input" />
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div class="space-y-1">
+                                <label class="block font-semibold text-slate-700">Dosis <span class="text-rose-600">*</span></label>
+                                <input v-model="emarForm.dose" type="text" required placeholder="1 g / 1 tab" class="hospital-input" />
+                            </div>
+                            <div class="space-y-1">
+                                <label class="block font-semibold text-slate-700">Rute</label>
+                                <select v-model="emarForm.route" class="hospital-input">
+                                    <option value="ORAL">ORAL</option>
+                                    <option value="IV">IV (Intravena)</option>
+                                    <option value="IM">IM (Intramuskular)</option>
+                                    <option value="SC">SC (Subkutan)</option>
+                                    <option value="TOPICAL">TOPICAL</option>
+                                    <option value="INHALASI">INHALASI</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block font-semibold text-slate-700">Status Pemberian</label>
+                            <select v-model="emarForm.status" class="hospital-input">
+                                <option value="GIVEN">GIVEN (Diberikan)</option>
+                                <option value="HELD">HELD (Ditunda)</option>
+                                <option value="REFUSED">REFUSED (Pasien Menolak)</option>
+                            </select>
+                        </div>
+                        <input v-model="emarForm.notes" type="text" placeholder="Catatan perawat (opsional)" class="hospital-input" />
+                        <button type="submit" :disabled="emarForm.processing" class="hospital-btn-primary w-full py-2">
+                            Catat Administrasi Obat
+                        </button>
+                    </form>
+
+                    <div :class="(can('simrs.emar.write') && selectedAdmission.status === 'ADMITTED') ? 'lg:col-span-7' : 'lg:col-span-12'">
+                        <EmptyState v-if="!(selectedAdmission.medication_administrations || []).length" title="Belum ada log e-MAR" description="Riwayat pemberian obat rawat inap akan terekam di sini lengkap dengan jam dan petugas." />
+                        <div v-else class="overflow-x-auto border border-slate-200 rounded-2xl">
+                            <table class="min-w-full divide-y divide-slate-100 text-xs tabular-nums">
+                                <thead class="bg-slate-50 font-bold text-slate-600 uppercase">
+                                    <tr><th class="px-3 py-2.5 text-left">Waktu</th><th class="px-3 py-2.5 text-left">Obat / Dosis</th><th class="px-3 py-2.5 text-left">Rute</th><th class="px-3 py-2.5 text-left">Status</th><th class="px-3 py-2.5 text-left">Petugas</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="em in selectedAdmission.medication_administrations || []" :key="em.id">
+                                        <td class="px-3 py-2 font-mono whitespace-nowrap">{{ (em.administered_at || '').slice(0, 16).replace('T', ' ') }}</td>
+                                        <td class="px-3 py-2">
+                                            <div class="font-bold text-slate-900">{{ em.medicine_name }}</div>
+                                            <div class="text-[11px] text-slate-500">{{ em.dose }} <span v-if="em.notes">&bull; {{ em.notes }}</span></div>
+                                        </td>
+                                        <td class="px-3 py-2 font-mono">{{ em.route }}</td>
+                                        <td class="px-3 py-2"><StatusBadge :status="em.status" /></td>
+                                        <td class="px-3 py-2">{{ em.administered_by?.name || '-' }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </div>
 

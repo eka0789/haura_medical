@@ -85,7 +85,15 @@ class SimrsMasterSeeder extends Seeder
             ['code' => 'ACT-NEBU', 'name' => 'Tindakan Nebulisasi', 'category' => 'ACTION', 'icd9cm_code' => '93.94', 'price' => 85000],
             ['code' => 'ACT-HECTING', 'name' => 'Jahit Luka (Hecting < 5cm)', 'category' => 'ACTION', 'icd9cm_code' => '86.59', 'price' => 180000],
             ['code' => 'LAB-DARAH', 'name' => 'Pemeriksaan Darah Lengkap', 'category' => 'LAB', 'price' => 95000],
+            ['code' => 'LAB-GDS', 'name' => 'Gula Darah Sewaktu / Puasa', 'category' => 'LAB', 'price' => 45000],
+            ['code' => 'LAB-URINALISA', 'name' => 'Urinalisa Lengkap', 'category' => 'LAB', 'price' => 65000],
+            ['code' => 'LAB-FUNGSI-HATI', 'name' => 'Panel Fungsi Hati (SGOT/SGPT)', 'category' => 'LAB', 'price' => 145000],
+            ['code' => 'LAB-FUNGSI-GINJAL', 'name' => 'Panel Fungsi Ginjal (Ureum/Kreatinin)', 'category' => 'LAB', 'price' => 135000],
+            ['code' => 'LAB-ELEKTROLIT', 'name' => 'Elektrolit Darah (Na, K, Cl)', 'category' => 'LAB', 'price' => 165000],
             ['code' => 'RAD-THORAX', 'name' => 'Foto Rontgen Thorax PA', 'category' => 'RADIOLOGY', 'price' => 175000],
+            ['code' => 'RAD-USG-ABD', 'name' => 'USG Abdomen Lengkap', 'category' => 'RADIOLOGY', 'price' => 350000],
+            ['code' => 'RAD-CT-KEPALA', 'name' => 'CT Scan Kepala Non-Kontras', 'category' => 'RADIOLOGY', 'price' => 950000],
+            ['code' => 'RAD-BNO-IVP', 'name' => 'Foto Polos Abdomen (BNO)', 'category' => 'RADIOLOGY', 'price' => 190000],
         ];
         foreach ($tariffs as $t) {
             Tariff::updateOrCreate(['code' => $t['code']], $t + ['is_active' => true]);
@@ -110,16 +118,51 @@ class SimrsMasterSeeder extends Seeder
             ['name' => 'PT Enseval Putera Megatrading', 'phone' => '021-5550202', 'email' => 'dist@enseval.local', 'is_active' => true]
         );
 
-        // 6. Common ICD-10 & ICD-9-CM
+        // 6. Common ICD-10 & ICD-9-CM (Katalog Standar RS Umum)
         $icds = [
             ['system' => 'ICD-10', 'code' => 'J06.9', 'description' => 'Acute upper respiratory infection, unspecified', 'description_id' => 'ISPA Akut'],
             ['system' => 'ICD-10', 'code' => 'I10', 'description' => 'Essential (primary) hypertension', 'description_id' => 'Hipertensi Esensial'],
             ['system' => 'ICD-10', 'code' => 'E11.9', 'description' => 'Type 2 diabetes mellitus without complications', 'description_id' => 'Diabetes Melitus Tipe 2'],
             ['system' => 'ICD-10', 'code' => 'A09', 'description' => 'Infectious gastroenteritis and colitis, unspecified', 'description_id' => 'Gastroenteritis Akut'],
             ['system' => 'ICD-10', 'code' => 'K29.7', 'description' => 'Gastritis, unspecified', 'description_id' => 'Gastritis'],
+            ['system' => 'ICD-10', 'code' => 'A01.0', 'description' => 'Typhoid fever', 'description_id' => 'Demam Tifoid'],
+            ['system' => 'ICD-10', 'code' => 'A91', 'description' => 'Dengue hemorrhagic fever', 'description_id' => 'Demam Berdarah Dengue (DBD)'],
+            ['system' => 'ICD-10', 'code' => 'J18.9', 'description' => 'Pneumonia, unspecified organism', 'description_id' => 'Pneumonia'],
+            ['system' => 'ICD-10', 'code' => 'J45.9', 'description' => 'Asthma, unspecified', 'description_id' => 'Asma Bronkial'],
+            ['system' => 'ICD-10', 'code' => 'N39.0', 'description' => 'Urinary tract infection, site not specified', 'description_id' => 'Infeksi Saluran Kemih (ISK)'],
+            ['system' => 'ICD-10', 'code' => 'K30', 'description' => 'Functional dyspepsia', 'description_id' => 'Dispepsia Fungsional'],
+            ['system' => 'ICD-10', 'code' => 'K35.8', 'description' => 'Other and unspecified acute appendicitis', 'description_id' => 'Apendisitis Akut'],
+            ['system' => 'ICD-10', 'code' => 'I21.9', 'description' => 'Acute myocardial infarction, unspecified', 'description_id' => 'Infark Miokard Akut (IMA)'],
+            ['system' => 'ICD-10', 'code' => 'I50.9', 'description' => 'Heart failure, unspecified', 'description_id' => 'Gagal Jantung'],
+            ['system' => 'ICD-10', 'code' => 'I63.9', 'description' => 'Cerebral infarction, unspecified', 'description_id' => 'Stroke Iskemik'],
+            ['system' => 'ICD-10', 'code' => 'N18.9', 'description' => 'Chronic kidney disease, unspecified', 'description_id' => 'Penyakit Ginjal Kronik (PGK)'],
+            ['system' => 'ICD-10', 'code' => 'R50.9', 'description' => 'Fever, unspecified', 'description_id' => 'Demam Tidak Spesifik'],
+            ['system' => 'ICD-10', 'code' => 'R51', 'description' => 'Headache', 'description_id' => 'Sefalgia / Sakit Kepala'],
+            ['system' => 'ICD-10', 'code' => 'H10.9', 'description' => 'Unspecified conjunctivitis', 'description_id' => 'Konjungtivitis'],
+            ['system' => 'ICD-10', 'code' => 'H66.9', 'description' => 'Otitis media, unspecified', 'description_id' => 'Otitis Media'],
+            ['system' => 'ICD-10', 'code' => 'L20.9', 'description' => 'Atopic dermatitis, unspecified', 'description_id' => 'Dermatitis Atopik'],
+            ['system' => 'ICD-10', 'code' => 'M54.5', 'description' => 'Low back pain', 'description_id' => 'Nyeri Punggung Bawah (LBP)'],
+            ['system' => 'ICD-10', 'code' => 'O80', 'description' => 'Encounter for full-term uncomplicated delivery', 'description_id' => 'Persalinan Normal Tunggal'],
+            ['system' => 'ICD-10', 'code' => 'O82', 'description' => 'Encounter for cesarean delivery without indication', 'description_id' => 'Persalinan Sectio Caesarea'],
+            ['system' => 'ICD-10', 'code' => 'S06.0', 'description' => 'Concussion', 'description_id' => 'Cedera Kepala Ringan'],
+            ['system' => 'ICD-10', 'code' => 'T14.9', 'description' => 'Injury, unspecified', 'description_id' => 'Trauma / Cedera Umum'],
+            ['system' => 'ICD-10', 'code' => 'Z00.0', 'description' => 'Encounter for general adult medical examination', 'description_id' => 'Pemeriksaan Kesehatan Umum'],
+            ['system' => 'ICD-10', 'code' => 'B18.2', 'description' => 'Chronic viral hepatitis C', 'description_id' => 'Hepatitis C Kronis'],
+            ['system' => 'ICD-10', 'code' => 'A15.0', 'description' => 'Tuberculosis of lung', 'description_id' => 'Tuberkulosis Paru (TB)'],
+            ['system' => 'ICD-10', 'code' => 'D64.9', 'description' => 'Anemia, unspecified', 'description_id' => 'Anemia'],
             ['system' => 'ICD-9-CM', 'code' => '89.52', 'description' => 'Electrocardiogram', 'description_id' => 'Elektrokardiogram (EKG)'],
             ['system' => 'ICD-9-CM', 'code' => '93.94', 'description' => 'Respiratory medication administered by nebulizer', 'description_id' => 'Terapi Nebulisasi'],
             ['system' => 'ICD-9-CM', 'code' => '86.59', 'description' => 'Closure of skin and subcutaneous tissue of other sites', 'description_id' => 'Penjahitan Luka (Hecting)'],
+            ['system' => 'ICD-9-CM', 'code' => '87.44', 'description' => 'Routine chest x-ray, so described', 'description_id' => 'Foto Rontgen Thorax'],
+            ['system' => 'ICD-9-CM', 'code' => '88.76', 'description' => 'Diagnostic ultrasound of abdomen and retroperitoneum', 'description_id' => 'USG Abdomen'],
+            ['system' => 'ICD-9-CM', 'code' => '87.03', 'description' => 'Computerized axial tomography of head', 'description_id' => 'CT Scan Kepala'],
+            ['system' => 'ICD-9-CM', 'code' => '90.59', 'description' => 'Microscopic examination of blood, other', 'description_id' => 'Pemeriksaan Darah Laboratorium'],
+            ['system' => 'ICD-9-CM', 'code' => '91.39', 'description' => 'Microscopic examination of urine, other', 'description_id' => 'Pemeriksaan Urinalisa'],
+            ['system' => 'ICD-9-CM', 'code' => '99.18', 'description' => 'Injection or infusion of electrolytes', 'description_id' => 'Pemasangan Infus / Cairan IV'],
+            ['system' => 'ICD-9-CM', 'code' => '93.96', 'description' => 'Other oxygen enrichment', 'description_id' => 'Terapi Oksigen'],
+            ['system' => 'ICD-9-CM', 'code' => '57.94', 'description' => 'Insertion of indwelling urinary catheter', 'description_id' => 'Pemasangan Kateter Urine'],
+            ['system' => 'ICD-9-CM', 'code' => '47.09', 'description' => 'Other appendectomy', 'description_id' => 'Apendektomi'],
+            ['system' => 'ICD-9-CM', 'code' => '74.1', 'description' => 'Low cervical cesarean section', 'description_id' => 'Operasi Sectio Caesarea'],
         ];
         foreach ($icds as $icd) {
             IcdCode::updateOrCreate(['system' => $icd['system'], 'code' => $icd['code']], $icd + ['is_active' => true]);
@@ -139,6 +182,24 @@ class SimrsMasterSeeder extends Seeder
             ]],
             ['code' => 'OBT-OMZ20', 'kfa_code' => '93001004', 'name' => 'Omeprazole 20 mg Kapsul', 'unit' => 'KAPSUL', 'allergen_tags' => ['ppi'], 'min_stock' => 40, 'cost_price' => 900, 'sell_price' => 2500, 'batches' => [
                 ['batch_no' => 'OMZ-26A', 'expired_date' => now()->addMonths(10)->toDateString(), 'stock_qty' => 30], // below min_stock for low-stock alert visibility
+            ]],
+            ['code' => 'OBT-MET500', 'kfa_code' => '93001005', 'name' => 'Metformin 500 mg Tablet', 'unit' => 'TABLET', 'allergen_tags' => ['biguanide'], 'min_stock' => 80, 'cost_price' => 300, 'sell_price' => 900, 'batches' => [
+                ['batch_no' => 'MET-26A', 'expired_date' => now()->addMonths(12)->toDateString(), 'stock_qty' => 300],
+            ]],
+            ['code' => 'OBT-CEF1000', 'kfa_code' => '93001006', 'name' => 'Ceftriaxone 1 g Serbuk Injeksi', 'unit' => 'VIAL', 'allergen_tags' => ['cephalosporin', 'betalaktam'], 'min_stock' => 20, 'cost_price' => 11000, 'sell_price' => 25000, 'batches' => [
+                ['batch_no' => 'CEF-26A', 'expired_date' => now()->addMonths(14)->toDateString(), 'stock_qty' => 60],
+            ]],
+            ['code' => 'OBT-CET10', 'kfa_code' => '93001007', 'name' => 'Cetirizine 10 mg Tablet', 'unit' => 'TABLET', 'allergen_tags' => [], 'min_stock' => 60, 'cost_price' => 250, 'sell_price' => 800, 'batches' => [
+                ['batch_no' => 'CET-26A', 'expired_date' => now()->addMonths(12)->toDateString(), 'stock_qty' => 200],
+            ]],
+            ['code' => 'OBT-OND4', 'kfa_code' => '93001008', 'name' => 'Ondansetron 4 mg/2 mL Injeksi', 'unit' => 'AMPUL', 'allergen_tags' => [], 'min_stock' => 25, 'cost_price' => 4500, 'sell_price' => 12000, 'batches' => [
+                ['batch_no' => 'OND-26A', 'expired_date' => now()->addMonths(9)->toDateString(), 'stock_qty' => 50],
+            ]],
+            ['code' => 'OBT-RL500', 'kfa_code' => '93001009', 'name' => 'Ringer Laktat 500 mL Infus', 'unit' => 'BOTOL', 'allergen_tags' => [], 'min_stock' => 40, 'cost_price' => 8500, 'sell_price' => 18000, 'batches' => [
+                ['batch_no' => 'RL-26A', 'expired_date' => now()->addMonths(18)->toDateString(), 'stock_qty' => 120],
+            ]],
+            ['code' => 'OBT-NACL09', 'kfa_code' => '93001010', 'name' => 'NaCl 0.9% 500 mL Infus', 'unit' => 'BOTOL', 'allergen_tags' => [], 'min_stock' => 40, 'cost_price' => 7500, 'sell_price' => 16000, 'batches' => [
+                ['batch_no' => 'NACL-26A', 'expired_date' => now()->addMonths(18)->toDateString(), 'stock_qty' => 120],
             ]],
         ];
 

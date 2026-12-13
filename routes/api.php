@@ -188,6 +188,10 @@ Route::prefix('v1')->middleware(['throttle:api', 'client.api'])->group(function 
             ->middleware('permission:simrs.kasir.pay');
         Route::get('/accounting/reports', [SimrsApiController::class, 'accountingReports'])
             ->middleware('permission:simrs.akuntansi.view');
+        Route::post('/penunjang/visits/{visit}/orders', [SimrsApiController::class, 'createDiagnosticOrder'])
+            ->middleware('permission:simrs.penunjang.order');
+        Route::post('/cppt/visits/{visit}/notes', [SimrsApiController::class, 'submitCpptNote'])
+            ->middleware('permission:simrs.cppt.write');
     });
 
     Route::fallback(function () {

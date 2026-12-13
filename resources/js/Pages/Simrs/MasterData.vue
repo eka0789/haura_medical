@@ -12,6 +12,7 @@ const props = defineProps({
     insurers: { type: Array, default: () => [] },
     suppliers: { type: Array, default: () => [] },
     icdCodes: { type: Array, default: () => [] },
+    stats: { type: Object, default: () => ({ icd10_count: 0, icd9cm_count: 0, kfa_count: 0 }) },
 });
 
 const page = usePage();
@@ -21,6 +22,14 @@ const poliForm = useForm({ code: '', bpjs_code: '', name: '', floor: 'Lantai 1',
 const docForm = useForm({ poliklinik_id: props.polikliniks[0]?.id || '', code: '', bpjs_dpjp_code: '', name: '', specialization: '', practice_schedule: '08:00-12:00', daily_quota: 30, consultation_fee: 150000 });
 const tariffForm = useForm({ code: '', name: '', category: 'ACTION', icd9cm_code: '', price: 100000 });
 const roomForm = useForm({ code: '', name: '', ward: '', care_class: 'KELAS_1', daily_rate: 450000, bed_count: 2 });
+const importForm = useForm({ type: 'icd10', file: null });
+
+const submitImport = () => {
+    importForm.post('/simrs/master-data/import', {
+        forceFormData: true,
+        onSuccess: () => { importForm.file = null; },
+    });
+};
 
 const flashSuccess = computed(() => page.props.flash?.success);
 const flashError = computed(() => page.props.errors?.error);
@@ -37,7 +46,7 @@ const flashError = computed(() => page.props.errors?.error);
 
             <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
                 <button
-                    v-for="t in [['poli','Poliklinik'],['dokter','Dokter DPJP'],['ruangan','Ruangan & Bed'],['tarif','Tarif Layanan'],['referensi','Penjamin, Supplier & ICD']]"
+                    v-for="t in [['poli','Poliklinik'],['dokter','Dokter DPJP'],['ruangan','Ruangan & Bed'],['tarif','Tarif Layanan'],['referensi','Penjamin, Supplier & ICD'],['import','Impor ICD & KFA']]"
                     :key="t[0]"
                     type="button"
                     @click="activeTab = t[0]"
@@ -200,11 +209,64 @@ const flashError = computed(() => page.props.errors?.error);
                     </div>
                 </div>
                 <div class="hospital-card p-5 space-y-3">
-                    <h2 class="text-sm font-bold text-slate-900">Referensi Diagnosis &amp; Prosedur (ICD-10 / ICD-9-CM)</h2>
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-slate-900">Referensi Diagnosis &amp; Prosedur (ICD-10 / ICD-9-CM)</h2>
+                        <span class="font-mono text-[11px] font-bold text-teal-800">{{ stats.icd10_count }} ICD-10 &bull; {{ stats.icd9cm_count }} ICD-9-CM</span>
+                    </div>
                     <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
                         <div v-for="i in icdCodes" :key="i.id" class="py-2 flex items-start justify-between gap-2">
                             <div><span class="font-mono font-bold text-teal-800">{{ i.code }}</span> <span class="text-[10px] text-slate-500">({{ i.system }})</span></div>
                             <div class="text-right text-slate-700">{{ i.description_id || i.description }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Impor Massal Tab -->
+            <div v-if="activeTab === 'import'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <form @submit.prevent="submitImport" class="lg:col-span-5 hospital-card p-6 space-y-4 text-xs h-fit">
+                    <h2 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2.5">Impor Massal Master RS (CSV / JSON)</h2>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Jenis Katalog</label>
+                        <select v-model="importForm.type" class="hospital-input">
+                            <option value="icd10">Diagnosis ICD-10 ({{ stats.icd10_count }} aktif)</option>
+                            <option value="icd9cm">Prosedur ICD-9-CM ({{ stats.icd9cm_count }} aktif)</option>
+                            <option value="kfa">Formularium Obat KFA ({{ stats.kfa_count }} ber-KFA)</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Unggah Berkas (.csv atau .json, maks 5 MB) <span class="text-rose-600">*</span></label>
+                        <input
+                            type="file"
+                            accept=".csv,.txt,.json"
+                            required
+                            @change="importForm.file = $event.target.files[0] || null"
+                            class="block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                        />
+                        <p v-if="importForm.errors.file" class="text-[11px] text-rose-600">{{ importForm.errors.file }}</p>
+                    </div>
+                    <button type="submit" :disabled="importForm.processing || !importForm.file" class="hospital-btn-primary w-full py-2.5">
+                        {{ importForm.processing ? 'Mengimpor...' : 'Jalankan Impor &amp; Upsert Master' }}
+                    </button>
+                </form>
+
+                <div class="lg:col-span-7 hospital-card p-6 space-y-4 text-xs">
+                    <h3 class="text-sm font-bold text-slate-900">Panduan Kolom Berkas Impor</h3>
+                    <div class="space-y-3">
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                            <div class="font-bold text-slate-900 mb-1">1. Format CSV ICD-10 / ICD-9-CM</div>
+                            <pre class="font-mono text-[11px] text-slate-700 overflow-x-auto">code,description,description_id
+A91,Dengue hemorrhagic fever,Demam Berdarah Dengue
+J18.9,Pneumonia unspecified organism,Pneumonia</pre>
+                        </div>
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                            <div class="font-bold text-slate-900 mb-1">2. Format CSV Formularium Obat KFA</div>
+                            <pre class="font-mono text-[11px] text-slate-700 overflow-x-auto">code,kfa_code,name,unit,cost_price,sell_price,min_stock,allergen_tags
+OBT-CEF1000,93001006,Ceftriaxone 1 g Injeksi,VIAL,11000,25000,20,cephalosporin|betalaktam</pre>
+                        </div>
+                        <div class="text-slate-600">
+                            Anda juga dapat menjalankan impor berskala besar (&gt;10.000 baris ICD-10 / KFA Kemkes) melalui CLI:
+                            <code class="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-teal-800">php artisan simrs:import-master icd10 path/to/icd10.csv</code>
                         </div>
                     </div>
                 </div>

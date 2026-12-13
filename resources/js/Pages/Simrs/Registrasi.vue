@@ -17,7 +17,60 @@ const props = defineProps({
 });
 
 const page = usePage();
+const userPerms = computed(() => page.props.auth?.user?.permissions ?? []);
+const isSuperadmin = computed(() => Boolean(page.props.auth?.user?.is_superadmin));
+const can = (perm) => isSuperadmin.value || userPerms.value.includes(perm);
 const searchQuery = ref(props.filters.q || '');
+
+// BPJS Participant Check & Direct SEP Issuance
+const bpjsCheckLoading = ref(false);
+const bpjsCheckResult = ref(null);
+const checkBpjsPeserta = async () => {
+    const nomor = (patientForm.bpjs_no || patientForm.nik || '').trim();
+    if (!nomor) return;
+    bpjsCheckLoading.value = true;
+    bpjsCheckResult.value = null;
+    try {
+        const res = await window.axios.post('/simrs/bridging/bpjs/verify-peserta', {
+            nomor,
+            tipe: patientForm.bpjs_no ? 1 : 2,
+        });
+        bpjsCheckResult.value = res.data;
+        if (res.data?.peserta?.nama && !patientForm.name) {
+            patientForm.name = res.data.peserta.nama;
+        }
+        if (res.data?.peserta?.noKartu && !patientForm.bpjs_no) {
+            patientForm.bpjs_no = res.data.peserta.noKartu;
+        }
+    } catch (e) {
+        bpjsCheckResult.value = { ok: false, message: e.response?.data?.message || 'Gagal menghubungi VClaim.' };
+    } finally {
+        bpjsCheckLoading.value = false;
+    }
+};
+
+const sepTarget = ref(null);
+const sepForm = useForm({
+    no_kartu: '',
+    no_rujukan: '',
+    diag_awal: 'J06.9',
+    kelas_rawat: '3',
+    catatan: '',
+});
+const openSepModal = (visit) => {
+    sepTarget.value = visit;
+    sepForm.no_kartu = visit.patient?.bpjs_no || '';
+    sepForm.no_rujukan = '';
+    sepForm.diag_awal = 'J06.9';
+    sepForm.kelas_rawat = '3';
+    sepForm.catatan = `SEP ${visit.visit_no}`;
+};
+const submitIssueSep = () => {
+    if (!sepTarget.value) return;
+    sepForm.post(`/simrs/bridging/visits/${sepTarget.value.id}/issue-sep`, {
+        onSuccess: () => { sepTarget.value = null; },
+    });
+};
 const patientForm = useForm({
     nik: '', bpjs_no: '', name: '', birth_date: '1990-01-01', gender: 'male', phone: '', address: '', allergies: '',
 });
@@ -120,7 +173,24 @@ const submitTransfer = () => {
 
                         <div class="space-y-1">
                             <label for="pat-bpjs" class="block text-xs font-semibold text-slate-700">No. Kartu BPJS</label>
-                            <input id="pat-bpjs" v-model="patientForm.bpjs_no" type="text" placeholder="13 Digit (opsional)" class="hospital-input font-mono" />
+                            <div class="flex gap-1.5">
+                                <input id="pat-bpjs" v-model="patientForm.bpjs_no" type="text" placeholder="13 Digit (opsional)" class="hospital-input font-mono" />
+                                <button
+                                    v-if="can('simrs.bridging.sync')"
+                                    type="button"
+                                    :disabled="bpjsCheckLoading || (!patientForm.bpjs_no && !patientForm.nik)"
+                                    @click="checkBpjsPeserta"
+                                    class="shrink-0 rounded-xl border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-[11px] font-bold text-teal-800 hover:bg-teal-100 disabled:opacity-40"
+                                >
+                                    {{ bpjsCheckLoading ? 'Cek...' : 'Cek BPJS' }}
+                                </button>
+                            </div>
+                            <div v-if="bpjsCheckResult" class="mt-1 rounded-lg border px-2.5 py-1.5 text-[11px]" :class="bpjsCheckResult.ok ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-800'">
+                                <div class="font-bold">{{ bpjsCheckResult.message }}</div>
+                                <div v-if="bpjsCheckResult.peserta" class="font-mono text-[10px] mt-0.5">
+                                    {{ bpjsCheckResult.peserta.nama }} &bull; {{ bpjsCheckResult.peserta.statusPeserta?.keterangan }} ({{ bpjsCheckResult.peserta.hakKelas?.keterangan }})
+                                </div>
+                            </div>
                         </div>
 
                         <div class="space-y-1">
@@ -251,11 +321,25 @@ const submitTransfer = () => {
                                     <div class="font-semibold text-slate-900">{{ v.patient?.name }}</div>
                                     <div class="text-[10px] font-mono text-slate-500">{{ v.patient?.medical_record_no }}</div>
                                 </td>
-                                <td class="px-4 py-3 font-mono font-bold text-teal-800 whitespace-nowrap">{{ v.queue_no || '-' }}</td>
-                                <td class="px-4 py-3">{{ v.insurer?.name || 'Umum' }}</td>
+                                <td class="px-4 py-3 font-mono font-bold text-teal-800 whitespace-nowrap">
+                                    {{ v.queue_no || '-' }}
+                                    <div v-if="v.no_sep" class="text-[10px] font-normal text-emerald-700">SEP: {{ v.no_sep }}</div>
+                                </td>
+                                <td class="px-4 py-3">
+                                    {{ v.insurer?.name || 'Umum' }}
+                                    <div v-if="v.satusehat_encounter_id" class="text-[10px] font-mono text-teal-700">FHIR: {{ v.satusehat_encounter_id.slice(0, 12) }}</div>
+                                </td>
                                 <td class="px-4 py-3"><StatusBadge :status="v.status" /></td>
                                 <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
                                     <Link :href="`/simrs/rme?visit_id=${v.id}`" class="text-teal-700 font-bold hover:underline">RME</Link>
+                                    <button
+                                        v-if="can('simrs.bridging.sync') && v.status !== 'CANCELLED' && !v.no_sep"
+                                        type="button"
+                                        @click="openSepModal(v)"
+                                        class="text-emerald-700 font-bold hover:underline"
+                                    >
+                                        Terbitkan SEP
+                                    </button>
                                     <button
                                         v-if="v.status !== 'COMPLETED' && v.status !== 'CANCELLED'"
                                         type="button"
@@ -322,6 +406,43 @@ const submitTransfer = () => {
                     <div class="space-y-1">
                         <label class="block text-xs font-semibold text-slate-700">Alasan Pindah Poli <span class="text-rose-600">*</span></label>
                         <input v-model="transferForm.reason" type="text" required placeholder="Alasan rujuk internal antar poli" class="hospital-input" />
+                    </div>
+                </div>
+            </ConfirmActionModal>
+
+            <!-- Issue SEP VClaim Modal -->
+            <ConfirmActionModal
+                :open="Boolean(sepTarget)"
+                :title="`Terbitkan SEP VClaim — ${sepTarget?.visit_no || ''}`"
+                :description="`Pasien: ${sepTarget?.patient?.name || '-'}. Nomor SEP akan otomatis tertaut ke kunjungan & antrean.`"
+                confirm-label="Terbitkan SEP Sekarang"
+                variant="teal"
+                :processing="sepForm.processing"
+                @close="sepTarget = null"
+                @confirm="submitIssueSep"
+            >
+                <div class="space-y-3 text-xs">
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Nomor Kartu BPJS (13 Digit) <span class="text-rose-600">*</span></label>
+                        <input v-model="sepForm.no_kartu" type="text" required placeholder="000xxxxxxxxxx" class="hospital-input font-mono" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="space-y-1">
+                            <label class="block font-semibold text-slate-700">Diagnosis Awal (ICD-10)</label>
+                            <input v-model="sepForm.diag_awal" type="text" placeholder="J06.9" class="hospital-input font-mono" />
+                        </div>
+                        <div class="space-y-1">
+                            <label class="block font-semibold text-slate-700">Hak Kelas Rawat</label>
+                            <select v-model="sepForm.kelas_rawat" class="hospital-input">
+                                <option value="1">Kelas 1</option>
+                                <option value="2">Kelas 2</option>
+                                <option value="3">Kelas 3</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="block font-semibold text-slate-700">Nomor Rujukan FKTP (opsional)</label>
+                        <input v-model="sepForm.no_rujukan" type="text" placeholder="Kosongkan untuk IGD / kontrol" class="hospital-input font-mono" />
                     </div>
                 </div>
             </ConfirmActionModal>

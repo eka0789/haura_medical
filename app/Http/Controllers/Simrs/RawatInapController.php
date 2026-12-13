@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Simrs;
 use App\Http\Controllers\Controller;
 use App\Models\Doctor;
 use App\Models\Simrs\Bed;
+use App\Models\Simrs\CpptNote;
 use App\Models\Simrs\InpatientAdmission;
 use App\Models\Simrs\Room;
 use App\Models\Simrs\Visit;
@@ -23,11 +24,14 @@ class RawatInapController extends Controller
             'admissions' => InpatientAdmission::with([
                 'patient:id,medical_record_no,name',
                 'visit:id,visit_no,status',
-                'room:id,code,name,care_class',
+                'visit.prescriptions.items.medicine:id,name,unit',
+                'room:id,code,name,care_class,daily_rate',
                 'bed:id,code,bed_number,status',
                 'attendingDoctor:id,name',
                 'transfers.fromBed:id,code',
                 'transfers.toBed:id,code',
+                'cpptNotes' => fn ($q) => $q->with(['author:id,name', 'verifier:id,name'])->latest('id'),
+                'medicationAdministrations' => fn ($q) => $q->with('administeredBy:id,name')->latest('administered_at'),
             ])->latest('admitted_at')->limit(40)->get(),
             'rooms' => Room::with('beds')->where('is_active', true)->orderBy('care_class')->get(),
             'availableBeds' => Bed::with('room:id,name,care_class,daily_rate')->where('status', 'AVAILABLE')->where('is_active', true)->get(),
@@ -97,5 +101,70 @@ class RawatInapController extends Controller
         } catch (DomainException $e) {
             return back()->withErrors(['error' => $e->getMessage()]);
         }
+    }
+
+    public function storeCppt(Request $request, InpatientAdmission $admission, InpatientService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'profession' => ['required', 'in:DOKTER,PERAWAT,APOTEKER,GIZI,FISIOTERAPI'],
+            'subjective' => ['nullable', 'string'],
+            'objective' => ['nullable', 'string'],
+            'assessment' => ['required', 'string'],
+            'plan' => ['required', 'string'],
+            'instruction' => ['nullable', 'string'],
+        ]);
+
+        try {
+            $visit = $admission->visit()->firstOrFail();
+            $service->addCpptNote($visit, $validated, $request->user(), $admission);
+
+            return back()->with('success', "Catatan CPPT {$validated['profession']} ditambahkan ke rekam medis {$admission->admission_no}.");
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function verifyCppt(Request $request, CpptNote $note, InpatientService $service): RedirectResponse
+    {
+        try {
+            $service->verifyCpptByDpjp($note, $request->user());
+
+            return back()->with('success', 'Catatan CPPT telah diverifikasi oleh DPJP.');
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function storeEmar(Request $request, InpatientAdmission $admission, InpatientService $service): RedirectResponse
+    {
+        $validated = $request->validate([
+            'prescription_id' => ['nullable', 'exists:prescriptions,id'],
+            'medicine_name' => ['required', 'string', 'max:180'],
+            'dose' => ['required', 'string', 'max:80'],
+            'route' => ['required', 'in:ORAL,IV,IM,SC,TOPICAL,INHALASI'],
+            'status' => ['required', 'in:GIVEN,HELD,REFUSED'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        try {
+            $service->recordMedicationAdministration($admission, $validated, $request->user());
+
+            return back()->with('success', "Pemberian obat {$validated['medicine_name']} dicatat pada e-MAR.");
+        } catch (DomainException $e) {
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+
+    public function billDaily(Request $request, InpatientService $service): RedirectResponse
+    {
+        $result = $service->billDailyRoomCharges(now(), $request->user());
+
+        return back()->with('success', sprintf(
+            'Tagihan kamar harian (%s): %d admisi ditagihkan (Rp %s), %d dilewati.',
+            $result['date'],
+            $result['billed_count'],
+            number_format($result['total_amount'], 0, ',', '.'),
+            $result['skipped_count']
+        ));
     }
 }

@@ -20,13 +20,16 @@ class RegistrasiController extends Controller
     public function index(Request $request): Response
     {
         $q = trim((string) $request->query('q', ''));
+        $blindHash = Patient::hashIdentifier($q);
 
         $patients = Patient::query()
-            ->when($q !== '', fn ($query) => $query->where(function ($sub) use ($q) {
+            ->when($q !== '', fn ($query) => $query->where(function ($sub) use ($q, $blindHash) {
                 $sub->where('name', 'like', "%{$q}%")
-                    ->orWhere('medical_record_no', 'like', "%{$q}%")
-                    ->orWhere('nik', 'like', "%{$q}%")
-                    ->orWhere('bpjs_no', 'like', "%{$q}%");
+                    ->orWhere('medical_record_no', 'like', "%{$q}%");
+                if ($blindHash !== null) {
+                    $sub->orWhere('nik_hash', $blindHash)
+                        ->orWhere('bpjs_hash', $blindHash);
+                }
             }))
             ->latest('id')
             ->limit(30)
@@ -35,7 +38,7 @@ class RegistrasiController extends Controller
         return Inertia::render('Simrs/Registrasi', [
             'filters' => ['q' => $q],
             'patients' => $patients,
-            'visits' => Visit::with(['patient:id,medical_record_no,name', 'poliklinik:id,name', 'doctor:id,name', 'insurer:id,code,name'])
+            'visits' => Visit::with(['patient:id,medical_record_no,name,nik,bpjs_no', 'poliklinik:id,code,name,bpjs_code', 'doctor:id,name,bpjs_dpjp_code', 'insurer:id,code,name'])
                 ->latest('registered_at')
                 ->limit(40)
                 ->get(),

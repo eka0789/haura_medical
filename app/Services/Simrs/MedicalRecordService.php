@@ -161,6 +161,13 @@ class MedicalRecordService
                 actor: $actor
             );
 
+            $visitForSync = $locked->visit;
+            if ($visitForSync) {
+                DB::afterCommit(function () use ($visitForSync, $actor) {
+                    app(ClinicalBridgingService::class)->dispatchSatuSehatSync($visitForSync, 'rme_signed', $actor);
+                });
+            }
+
             return $locked->fresh(['addendums', 'signer']);
         });
     }

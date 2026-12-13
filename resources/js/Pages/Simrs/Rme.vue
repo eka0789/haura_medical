@@ -83,6 +83,16 @@ const removeRxRow = (idx) => {
 };
 
 const printResume = () => window.print();
+
+const syncingSatuSehat = ref(false);
+const triggerSatuSehatSync = () => {
+    if (!props.activeVisit) return;
+    syncingSatuSehat.value = true;
+    router.post(`/simrs/bridging/visits/${props.activeVisit.id}/sync-satusehat`, {}, {
+        preserveScroll: true,
+        onFinish: () => { syncingSatuSehat.value = false; },
+    });
+};
 </script>
 
 <template>
@@ -97,9 +107,27 @@ const printResume = () => window.print();
                     <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Workspace Klinis &amp; E-Resep Terintegrasi</h1>
                     <p class="text-xs sm:text-sm text-slate-600 mt-0.5">Setelah disahkan secara elektronik (TTE), rekam medis dikunci permanen dan hanya dapat ditambah melalui Addendum.</p>
                 </div>
-                <button v-if="activeVisit" type="button" @click="printResume" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition">
-                    Cetak Resume Medis
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button
+                        v-if="activeVisit && can('simrs.bridging.sync')"
+                        type="button"
+                        :disabled="syncingSatuSehat"
+                        @click="triggerSatuSehatSync"
+                        class="rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white hover:bg-teal-800 transition disabled:opacity-50"
+                    >
+                        {{ syncingSatuSehat ? 'Menyinkronkan...' : 'Sync SATUSEHAT FHIR' }}
+                    </button>
+                    <a
+                        v-if="activeVisit && can('simrs.penunjang.order')"
+                        href="/simrs/penunjang"
+                        class="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-800 hover:bg-teal-100 transition"
+                    >
+                        Order Lab / Radiologi
+                    </a>
+                    <button v-if="activeVisit" type="button" @click="printResume" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 transition">
+                        Cetak Resume Medis
+                    </button>
+                </div>
             </div>
 
             <ToastBanner :success="flashSuccess" :error="flashError" />
@@ -151,6 +179,17 @@ const printResume = () => window.print();
                                 <div class="text-lg font-bold text-slate-900">{{ activeVisit.patient?.name }}</div>
                                 <div class="text-xs font-mono text-slate-600 mt-0.5">
                                     No. RM: {{ activeVisit.patient?.medical_record_no }} &bull; {{ activeVisit.visit_no }} &bull; {{ activeVisit.poliklinik?.name || activeVisit.visit_type }}
+                                </div>
+                                <div class="mt-2 flex flex-wrap gap-1.5 text-[10px] font-mono">
+                                    <span class="rounded-md border px-2 py-0.5" :class="activeVisit.patient?.satusehat_patient_id ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-500'">
+                                        IHS Pasien: {{ activeVisit.patient?.satusehat_patient_id || 'Belum Sync' }}
+                                    </span>
+                                    <span class="rounded-md border px-2 py-0.5" :class="activeVisit.satusehat_encounter_id ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-500'">
+                                        Encounter: {{ activeVisit.satusehat_encounter_id || 'Belum Sync' }}
+                                    </span>
+                                    <span class="rounded-md border px-2 py-0.5" :class="activeVisit.medical_record?.satusehat_condition_id ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-500'">
+                                        Condition: {{ activeVisit.medical_record?.satusehat_condition_id || 'Belum Sync' }}
+                                    </span>
                                 </div>
                                 <div v-if="(activeVisit.patient?.allergies || []).length" class="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-900">
                                     <span>⚠ Peringatan Alergi:</span>
